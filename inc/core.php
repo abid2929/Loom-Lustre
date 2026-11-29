@@ -448,3 +448,51 @@ function ll_make_sizes(string $rel, bool $keepName = false): string {
     if (!$keepName && $main !== $rel) @unlink($abs);
     return $main;
 }
+
+/* ---------- Site lock: while the shop is being edited, visitors must type a password first ----------
+   On/off + password live in the admin (Site lock page). Server switches, for a new zip:
+   put gate-init.txt (one line = the password) next to index.php to turn the lock ON with that password,
+   or an empty gate-off.txt to turn it OFF. Each file is used once and deleted. */
+function ll_gate_files(): void {
+    $on = LL_ROOT . '/gate-init.txt'; $off = LL_ROOT . '/gate-off.txt';
+    if (is_file($on)) { $p = trim((string)file_get_contents($on)); if ($p !== '') { set_setting('gate_hash', password_hash($p, PASSWORD_DEFAULT)); set_setting('gate_on', '1'); } @unlink($on); }
+    if (is_file($off)) { set_setting('gate_on', '0'); @unlink($off); }
+}
+function ll_gate(): void {
+    if (defined('LL_DEMO') || PHP_SAPI === 'cli') return;
+    ll_gate_files();
+    $on = db()->query("SELECT v FROM settings WHERE k='gate_on'")->fetchColumn();
+    $hash = (string)db()->query("SELECT v FROM settings WHERE k='gate_hash'")->fetchColumn();
+    if ($on !== '1' || $hash === '') return;
+    $tok = hash_hmac('sha256', 'gate', $hash . '|' . __FILE__);
+    if (hash_equals($tok, (string)($_COOKIE['llgate'] ?? ''))) return;
+    $err = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['gate_pass'])) {
+        if (rate_ok('gate', 10, 600) && password_verify((string)$_POST['gate_pass'], $hash)) {
+            setcookie('llgate', $tok, ['expires' => time() + 86400 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+            header('Location: ' . ($_SERVER['REQUEST_URI'] ?? '/'), true, 303); exit;
+        }
+        $err = 'ভুল পাসওয়ার্ড · Wrong password';
+    }
+    http_response_code(401); header('X-Robots-Tag: noindex, nofollow'); header('Cache-Control: no-store');
+    $name = e(S('shop_name') ?: 'Loom & Lustre'); $logo = url('assets/img/lady-full.webp'); $fd = url('assets/fonts/');
+    echo <<<HTML
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>{$name} · Coming soon</title><link rel="icon" href="{$logo}">
+<style>@font-face{font-family:Cg;src:url({$fd}cormorant-garamond-n.woff2) format("woff2")}@font-face{font-family:Js;src:url({$fd}jost-n.woff2) format("woff2")}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{font:15px/1.5 Js,system-ui,sans-serif;color:#2a1c20;min-height:100vh;display:grid;place-items:center;padding:20px;
+background:radial-gradient(circle at 15% 10%,#f6e4e8,transparent 45%),radial-gradient(circle at 85% 90%,#f3e6d6,transparent 45%),#fbf7f5}
+.box{width:min(400px,100%);background:#fff;border-radius:22px;padding:34px 28px 26px;text-align:center;box-shadow:0 30px 70px rgba(90,20,40,.14)}
+.box img{width:96px;height:auto}h1{font-family:Cg,Georgia,serif;font-weight:600;font-size:34px;margin:6px 0 2px;color:#3b0d1a}
+p{margin:0 0 18px;color:#6e6266}.bn{display:block;font-size:14px}
+input{width:100%;padding:13px 14px;border:1px solid #e3d8db;border-radius:12px;font:inherit;font-size:16px;text-align:center;letter-spacing:.15em;outline:none}
+input::placeholder{letter-spacing:normal}input:focus{border-color:#9e1b34;box-shadow:0 0 0 3px rgba(158,27,52,.12)}
+button{margin-top:12px;width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(90deg,#9e1b34,#c0394f);color:#fff;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+.err{color:#d11a2a;min-height:20px;margin-top:10px;font-size:14px}small{display:block;margin-top:14px;color:#a3979a;font-size:12px}</style></head>
+<body><form class="box" method="post"><img src="{$logo}" alt="" width="96" height="69"><h1>{$name}</h1>
+<p>Our new shop is getting ready.<span class="bn">আমাদের নতুন শপ তৈরি হচ্ছে, শীঘ্রই আসছে।</span></p>
+<input type="password" name="gate_pass" placeholder="Password · পাসওয়ার্ড" autocomplete="current-password" required autofocus>
+<button>Enter · প্রবেশ করুন</button><div class="err">{$err}</div><small>Only for the shop team · শুধু শপ টিমের জন্য</small></form></body></html>
+HTML;
+    exit;
+}

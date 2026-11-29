@@ -129,7 +129,7 @@ function can(p) { if (!ME) return false; if (ME.role === "super") return true; c
 const NAV = [
   ["dashboard", "Dashboard", "dash", "dashboard", "ড্যাশবোর্ড"], ["orders", "Orders", "cart", "orders", "অর্ডার"], ["products", "Products", "box", "products", "প্রোডাক্ট"], ["inventory", "Stock", "stock", "inventory", "স্টক"],
   ["categories", "Categories", "layers", "categories", "ক্যাটাগরি"], ["collections", "Collections", "book", "collections", "কালেকশন"], ["banners", "Banners", "image", "banners", "ব্যানার"], ["cms", "Homepage", "cms", "cms", "হোমপেজ"],
-  ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"]
+  ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"], ["lock", "Site lock", "lock", "lock", "সাইট লক"]
 ];
 const SETTINGS = [["store", "Shop info", "store", "দোকানের তথ্য"], ["delivery", "Delivery charge", "truck", "ডেলিভারি চার্জ"], ["payment", "Payment (bKash/COD)", "pay", "পেমেন্ট"], ["courier", "Steadfast courier", "box", "স্টেডফাস্ট কুরিয়ার"], ["pixel", "Facebook Pixel", "target", "ফেসবুক পিক্সেল"], ["seo", "Google SEO", "globe", "গুগল এসইও"], ["security", "Password", "lock", "পাসওয়ার্ড"]];
 const NL = (en, bn) => `<span class="nt notr">${en}<small>${bn}</small></span>`;
@@ -158,7 +158,7 @@ async function route() {
   const [p, a, b] = (location.hash.slice(1) || "dashboard").split("/");
   drawNav(); window.scrollTo(0, 0);
   const V = $("#view"); V.innerHTML = '<div class="empty">Loading…</div>';
-  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup };
+  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
   const fn = map[p] || Dash; try { await fn(V, a, b) } catch (e) { console.error(e); V.innerHTML = `<div class="card card-b">Something went wrong: ${esc(e.message)}</div>` }
 }
 function title(t) { $("#pageTitle").textContent = t; document.title = t + " · Loom & Lustre Admin" }
@@ -367,4 +367,17 @@ function Backup(V) {
     card(false, "Data backup", "ডাটা ব্যাকআপ", "Orders, products, prices, categories, customers, reviews, settings and every uploaded photo. Small and quick. Do this every week. <span class=notr>প্রতি সপ্তাহে একবার নামিয়ে রাখুন।</span>") +
     card(true, "Full website backup", "পুরো ওয়েবসাইট", "Everything: the data above plus all website files and product photos, in one zip. Use before a big update or if you move to a new hosting. <span class=notr>বড় আপডেট বা হোস্টিং বদলানোর আগে নিন।</span>") +
     `</div><div class="card card-b" style="margin-top:16px;color:var(--mu)">Keep the zip safe (Google Drive or your computer). It has your customers' phone numbers, so do not share it. <span class="notr">জিপ ফাইলে কাস্টমারের নম্বর আছে, কাউকে দেবেন না।</span></div>`;
+}
+
+/* ---------- Site lock: password page in front of the shop ---------- */
+async function SiteLock(V) {
+  title("Site lock");
+  const g = DEMO ? { on: false, set: false } : await api("gate_get");
+  V.innerHTML = head("Site lock", "সাইট লক: শপ এডিট চলাকালীন সবাই যেন না দেখে") + `<div class="card card-b form" style="max-width:640px;display:grid;gap:14px">
+   <div class="note ${g.on ? "y" : "g"}" id="glState"><b>${g.on ? "🔒 LOCKED · লক চালু" : "🔓 OPEN · সবাই দেখতে পারে"}</b><br>${g.on ? "Visitors see a password page first. You (with the password) see the full shop. <span class=notr>ভিজিটর আগে পাসওয়ার্ড পেজ দেখবে।</span>" : "Everyone can see the shop. <span class=notr>সবাই শপ দেখতে পারছে।</span>"}</div>
+   <label style="display:flex;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="glOn" style="width:20px;height:20px" ${g.on ? "checked" : ""}> Lock the website with a password <span class="notr" style="font-weight:400;color:var(--mu)">· পাসওয়ার্ড দিয়ে লক</span></label>
+   <div class="fld"><label>New password ${g.set ? "(leave empty to keep the old one)" : ""} <span class="notr">· নতুন পাসওয়ার্ড</span></label><input id="glPass" type="text" autocomplete="off" placeholder="${g.set ? "unchanged" : "e.g. 4+ characters"}"></div>
+   <div><button class="btn" id="glSave">${ic("check")} Save · সেভ</button></div>
+   <p class="mu sm" style="margin:0">Admin panel always works without this password. Product pages, cart and checkout are all behind the lock while it is on.</p></div>`;
+  $("#glSave").onclick = async () => { if (DEMO) return toast("Works on the real website"); const j = await api("gate_save", { on: $("#glOn").checked, pass: $("#glPass").value }); toast(j.error || (j.on ? "Website locked 🔒" : "Website open for everyone 🔓")); if (!j.error) SiteLock(V) };
 }

@@ -1,4 +1,7 @@
 Options -Indexes
+<FilesMatch "^(gate-init|gate-off|reset-admin)\.txt$">
+Require all denied
+</FilesMatch>
 DirectoryIndex index.php index.html
 <IfModule mod_mime.c>
 AddType image/webp .webp

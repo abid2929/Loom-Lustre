@@ -8,6 +8,7 @@ $route = trim((string)($_GET['route'] ?? ''), '/');
 if ($route === '' && isset($_SERVER['PATH_INFO'])) $route = trim($_SERVER['PATH_INFO'], '/');
 $parts = $route === '' ? [] : explode('/', $route);
 $page = $parts[0] ?? '';
+ll_gate();   // site lock (admin > Site lock)
 
 const P_SQL = 'SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.active=1';
 

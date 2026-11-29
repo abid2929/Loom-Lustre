@@ -1329,3 +1329,10 @@ body.lxm .nk-more-m{background:#141112;border:1px solid #2f2a2b;box-shadow:0 18p
   .nk-cats-pg .nk-depts:not(:has(>.nk-dept[href$="/d/home"]))>.nk-dept:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media (min-width:861px){.nk-cats-pg .nk-depts>.nk-dept[href$="/d/home"] img{width:min(40%,460px)}}
+/* footer credit, two lines (owner standard Nov 29): small label, then the names */
+.ftr-b{justify-content:center;text-align:center}
+.ftr-b>span:first-child{flex:1 0 100%}
+.ftr-b .credit{flex-direction:column;gap:6px;border-bottom:1px solid #2c2220;padding-bottom:16px}
+.credit .cr-l{font-size:11.5px;color:#8f827d;letter-spacing:.04em}
+.ftr-b .credit .cr-g{gap:16px;font-size:12.5px}
+@media(max-width:860px){.ftr-b{padding-bottom:96px}}

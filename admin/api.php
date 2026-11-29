@@ -86,6 +86,17 @@ if ($a === 'put') {
   audit("saved $c"); out(['ok' => 1]);
 }
 
+/* Site lock: visitors need a password to see the shop while it is being edited. */
+if ($a === 'gate_get') { need('lock'); ll_gate_files(); out(['on' => S('gate_on') === '1', 'set' => S('gate_hash') !== '']); }
+if ($a === 'gate_save') {
+  need('lock'); $b = body(); $p = trim((string)($b['pass'] ?? ''));
+  if ($p !== '') { if (mb_strlen($p) < 4) out(['error' => 'Password must be 4+ characters.'], 400); set_setting('gate_hash', password_hash($p, PASSWORD_DEFAULT)); }
+  $on = !empty($b['on']);
+  if ($on && S('gate_hash') === '' && $p === '') out(['error' => 'Set a password first.'], 400);
+  set_setting('gate_on', $on ? '1' : '0'); audit('site lock ' . ($on ? 'ON' : 'OFF') . ($p !== '' ? ' (new password)' : ''));
+  out(['ok' => 1, 'on' => $on]);
+}
+
 /* Download all data: one zip with the database (orders, products, settings, customers), uploaded photos and,
    with full=1, every website file too. Restore = upload the zip in cPanel and Extract. */
 if ($a === 'backup') {
