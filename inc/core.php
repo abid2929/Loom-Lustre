@@ -118,6 +118,23 @@ function db(): PDO {
         require_once __DIR__ . '/brands.php'; ll_assign_brands($pdo);
         $pdo->exec("UPDATE settings SET v='Iconic Styles, Unreal Savings' WHERE k='h_spot_t' AND lower(v)='in the spotlight'");
     }
+    // v1.9.1: old beauty-only shop texts become fashion + beauty (only when the owner has not changed them)
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v19_text'")->fetchColumn()) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v19_text','1')");
+        $fix = [
+            'meta_title' => ['Loom & Lustre | Lipstick, Skincare & Beauty Shop in Bangladesh', 'Loom & Lustre | Online Fashion & Beauty Shop in Bangladesh'],
+            'meta_desc' => ['Loom & Lustre: original lipstick, skincare, perfume, nail polish and makeup in Bangladesh. Cash on delivery all over the country.', 'Loom & Lustre: sarees, three piece, panjabi, westernwear, shoes, bags, watches, jewellery, home decor, makeup and skincare from top brands in Bangladesh. Cash on delivery all over the country.'],
+            'meta_keywords' => ['lipstick bangladesh, skincare, makeup, perfume, nail polish, cosmetics shop, loom and lustre', 'online fashion shop bangladesh, saree, three piece, panjabi, kurti, women dress, men fashion, kids wear, shoes, bags, watches, jewellery, makeup, skincare, loom and lustre'],
+            'about' => ['Loom & Lustre brings you hand-picked lipsticks, skincare, fragrance and nail colours that are original, gentle on skin and fairly priced. Every order is checked by hand before it leaves our hands.', 'Loom & Lustre brings you women, men and kids fashion, shoes, bags, watches, jewellery, home decor and beauty from top brands, fairly priced. Every order is checked by hand before it leaves our hands.'],
+            'h_band_t' => ['Beauty you can trust', 'Fashion & beauty you can trust'],
+            'h_help_s' => ['Send us a selfie or tell us your skin tone. We will suggest the right lipstick or foundation shade, free.', 'Not sure about a size, colour or shade? Message us and we will help you choose, free.'],
+            'wa_popup' => ['Need help choosing a shade? Ask us on WhatsApp.', 'Need help choosing a size or colour? Ask us on WhatsApp.'],
+        ];
+        $u = $pdo->prepare('UPDATE settings SET v=? WHERE k=? AND v=?');
+        foreach ($fix as $k => [$old, $nw]) $u->execute([$nw, $k, $old]);
+        // the shop's own social pages (only filled when still empty)
+        foreach (['facebook' => 'https://www.facebook.com/share/1FTeAwuCNu/', 'instagram' => 'https://www.instagram.com/loom__lustre26', 'tiktok' => 'https://www.tiktok.com/@moments2.1', 'youtube' => 'https://www.youtube.com/@loomlustrebd'] as $k => $v) $pdo->prepare("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v WHERE settings.v=''")->execute([$k, $v]);
+    }
     if ($new) { require_once __DIR__ . '/seed.php'; ll_seed($pdo); $pdo->exec('INSERT OR IGNORE INTO col_items(collection_id, product_id) SELECT collection_id, id FROM products WHERE collection_id > 0'); require_once __DIR__ . '/brands.php'; ll_assign_brands($pdo); }
     return $pdo;
 }
@@ -132,10 +149,10 @@ function defaults(): array {
         'whatsapp' => '',
         'email' => '',
         'address' => 'Dhaka, Bangladesh',
-        'facebook' => '',
-        'instagram' => '',
-        'tiktok' => '',
-        'youtube' => '',
+        'facebook' => 'https://www.facebook.com/share/1FTeAwuCNu/',
+        'instagram' => 'https://www.instagram.com/loom__lustre26',
+        'tiktok' => 'https://www.tiktok.com/@moments2.1',
+        'youtube' => 'https://www.youtube.com/@loomlustrebd',
         'delivery_in' => '70',
         'delivery_out' => '130',
         'delivery_in_label' => 'Inside Dhaka',
@@ -144,7 +161,7 @@ function defaults(): array {
         'currency' => '৳',
         'about' => 'Loom & Lustre brings you hand-picked sarees, kurtis, westernwear, shoes, bags, jewellery and beauty that are original, well made and fairly priced. Every order is checked by hand before it leaves our hands.',
         'meta_desc' => 'Loom & Lustre: sarees, kurtis, westernwear, shoes, bags, jewellery, lipstick and skincare in Bangladesh. Cash on delivery all over the country.',
-        'wa_popup' => 'Need help choosing a shade? Ask us on WhatsApp.',
+        'wa_popup' => 'Need help choosing a size or colour? Ask us on WhatsApp.',
         'pixel_id' => '',
         'ga_id' => '',
         'notify_email' => '',
@@ -168,7 +185,7 @@ function defaults(): array {
         'capi_token' => '', 'capi_test' => '',
         // SEO
         'meta_title' => 'Loom & Lustre | Fashion & Beauty Shop in Bangladesh',
-        'meta_keywords' => 'lipstick bangladesh, skincare, makeup, perfume, nail polish, cosmetics shop, loom and lustre',
+        'meta_keywords' => 'online fashion shop bangladesh, saree, three piece, panjabi, kurti, women dress, men fashion, kids wear, shoes, bags, watches, jewellery, makeup, skincare, loom and lustre',
         // homepage sections (Homepage CMS)
         'h_cats_on' => '1', 'h_cats_t' => 'What are you looking for?', 'h_cats_s' => '',
         'h_flash_on' => '1', 'h_flash_t' => 'Flash sale', 'h_flash_s' => 'Hurry, these prices end tonight',
@@ -187,7 +204,7 @@ function defaults(): array {
         'h_skin_on' => '1', 'h_skin_t' => 'Skincare favourites', 'h_skin_s' => 'Serums and creams for a healthy glow',
         'h_new_on' => '1', 'h_new_t' => 'New in', 'h_new_s' => 'Fresh arrivals this week',
         'h_reviews_on' => '1', 'h_reviews_t' => 'Loved by our customers',
-        'h_help_on' => '1', 'h_help_t' => 'Not sure which shade?', 'h_help_s' => 'Send us a selfie or tell us your skin tone. We will suggest the right lipstick or foundation shade, free.',
+        'h_help_on' => '1', 'h_help_t' => 'Not sure which shade?', 'h_help_s' => 'Not sure about a size, colour or shade? Message us and we will help you choose, free.',
     ];
 }
 function settings(): array {

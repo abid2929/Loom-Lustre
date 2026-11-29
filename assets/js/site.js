@@ -97,7 +97,91 @@
     rv.unshift(+LLP.id); save('ll_recent', rv.slice(0, 12));
   }
   /* PC: like the reference store, mega-menu links, listing products and footer link grid open in a new tab */
-  if (window.matchMedia && matchMedia('(min-width:861px) and (hover:hover)').matches) $$('.nk-dd-m a, .lxl-grid .card a, .ftr-grid a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+  if (window.matchMedia && matchMedia('(min-width:861px) and (hover:hover)').matches) $$('.nk-dd-a, .nk-dd-m a, .nk-sub2 a, .lxl-grid .card a, .ftr-grid a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+  /* filter popups (listing): one open at a time; Cancel restores the boxes; search narrows long lists */
+  (function () {
+    var ss = document.querySelectorAll('.nkf-s'); if (!ss.length) return;
+    function close(s) { if (!s) return; s.classList.remove('open'); s.querySelector('.nkf-r').setAttribute('aria-expanded', 'false'); }
+    ss.forEach(function (s) {
+      var f = s.querySelector('form'), r = s.querySelector('.nkf-r');
+      var snap = function () { return Array.prototype.map.call(f.querySelectorAll('.nkf-o input'), function (i) { return i.checked; }); };
+      var saved = snap();
+      r.addEventListener('click', function () { var o = s.classList.contains('open'); ss.forEach(close); if (!o) { saved = snap(); s.classList.add('open'); r.setAttribute('aria-expanded', 'true'); if (window.innerWidth > 860) { var pr = f.getBoundingClientRect(); if (pr.bottom > innerHeight - 10) window.scrollBy({ top: pr.bottom - innerHeight + 20, behavior: 'smooth' }); } } });
+      s.querySelector('.nkf-c').addEventListener('click', function () { f.querySelectorAll('.nkf-o input').forEach(function (i, k) { i.checked = saved[k]; }); close(s); });
+      var q = f.querySelector('.nkf-q'); if (q) q.addEventListener('input', function () { var v = q.value.toLowerCase(); f.querySelectorAll('.nkf-o label').forEach(function (l) { l.hidden = l.textContent.toLowerCase().indexOf(v) < 0; }); });
+    });
+    document.addEventListener('click', function (e) { if (window.innerWidth > 860 && !e.target.closest('.nkf-s')) ss.forEach(close); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ss.forEach(close); });
+  })();
+  /* search suggestions: products with photo + brands + categories */
+  document.querySelectorAll('form.search').forEach(function (f) {
+    var inp = f.querySelector('input[name=q]'); if (!inp || LL.demo) return;
+    var box = document.createElement('div'); box.className = 'sugg'; box.hidden = true; f.appendChild(box);
+    var t, last = '', esc = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    inp.setAttribute('autocomplete', 'off');
+    inp.addEventListener('input', function () {
+      clearTimeout(t); var v = inp.value.trim(); if (v.length < 2) { box.hidden = true; return; }
+      t = setTimeout(function () {
+        last = v; fetch(B + 'api/suggest?q=' + encodeURIComponent(v)).then(function (r) { return r.json(); }).then(function (r) {
+          if (v !== last) return; var h = '';
+          if (r.c.length || r.b.length) { h += '<div class="sg-t">'; r.c.forEach(function (c) { h += '<a href="' + esc(c.u) + '">' + esc(c.n) + ' <small>Category</small></a>'; }); r.b.forEach(function (c) { h += '<a href="' + esc(c.u) + '">' + esc(c.n) + ' <small>Brand</small></a>'; }); h += '</div>'; }
+          r.p.forEach(function (p) { h += '<a class="sg-p" href="' + esc(p.u) + '"><img src="' + esc(p.i) + '" alt="" width="44" height="55" loading="lazy"><span><small>' + esc(p.b || '') + '</small>' + esc(p.n) + '</span><b>' + esc(p.pr) + '</b></a>'; });
+          h += '<a class="sg-all" href="' + B + 'search?q=' + encodeURIComponent(v) + '">See all results for “' + esc(v) + '”</a>';
+          box.innerHTML = h; box.hidden = false; if (window.LLcur) window.LLcur(box);
+        }).catch(function () {});
+      }, 180);
+    });
+    document.addEventListener('click', function (e) { if (!f.contains(e.target)) box.hidden = true; });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.hidden = true; });
+  });
+
+  /* load more on long listings */
+  document.querySelectorAll('.lxl-grid').forEach(function (g) {
+    var cs = g.children, step = 24; if (cs.length <= step) return;
+    var shown = step; for (var i = step; i < cs.length; i++) cs[i].hidden = true;
+    var w = document.createElement('div'); w.className = 'lmore'; w.innerHTML = '<p></p><div class="lm-bar"><i></i></div><button type="button" class="btn ghost">Load more</button>';
+    g.parentNode.insertBefore(w, g.nextSibling);
+    var upd = function () { w.querySelector('p').textContent = 'You have seen ' + Math.min(shown, cs.length) + ' of ' + cs.length + ' products'; w.querySelector('i').style.width = (Math.min(shown, cs.length) * 100 / cs.length) + '%'; w.querySelector('button').hidden = shown >= cs.length; };
+    w.querySelector('button').addEventListener('click', function () { for (var i = shown; i < Math.min(shown + step, cs.length); i++) cs[i].hidden = false; shown += step; upd(); });
+    upd();
+  });
+
+  /* Taka / Dollar switch: shows prices in USD for visitors abroad (orders are still in Taka) */
+  (function () {
+    var cur = 'bdt'; try { cur = localStorage.getItem('ll_cur') || ''; } catch (e) {}
+    if (cur !== 'usd') cur = 'bdt';
+    var rx = /৳\s?([\d,]+)/g, rate = +LL.usd || 122;
+    function conv(root) {
+      if (cur !== 'usd') return;
+      var w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null), n, list = [];
+      while ((n = w.nextNode())) if (n.nodeValue.indexOf('৳') > -1 && !(n.parentNode.closest && n.parentNode.closest('script,style,textarea,input,.no-cur'))) list.push(n);
+      list.forEach(function (n) { if (n.__bdt === undefined) n.__bdt = n.nodeValue; n.nodeValue = n.__bdt.replace(rx, function (m, d) { var v = parseInt(d.replace(/,/g, ''), 10) / rate; return '$' + (v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2)); }); });
+    }
+    window.LLcur = conv;
+    document.querySelectorAll('[data-cur]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cur') === cur); b.addEventListener('click', function () { try { localStorage.setItem('ll_cur', b.getAttribute('data-cur')); } catch (e) {} location.reload(); }); });
+    if (cur === 'usd') {
+      document.documentElement.classList.add('cur-usd'); conv();
+      var busy = false; new MutationObserver(function (ms) { if (busy) return; busy = true; ms.forEach(function (m) { m.addedNodes.forEach(function (x) { if (x.nodeType === 1) conv(x); else if (x.nodeType === 3 && x.parentNode) conv(x.parentNode); }); if (m.type === 'characterData' && m.target.parentNode) conv(m.target.parentNode); }); busy = false; }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+  })();
+
+  /* sell with us form */
+  var sf = $('#sellF');
+  if (sf) sf.addEventListener('submit', function (e) {
+    e.preventDefault(); var m = $('#sellMsg'), btn = sf.querySelector('button[type=submit]');
+    var d = {}; ['brand', 'name', 'phone', 'email', 'city', 'items', 'link', 'msg', 'web'].forEach(function (k) { d[k] = (sf[k].value || '').trim(); });
+    d.cats = Array.prototype.map.call(sf.querySelectorAll('input[name=cats]:checked'), function (i) { return i.value; }).join(', ');
+    if (!d.brand || !d.name || d.phone.length < 8) { m.hidden = false; m.className = 'sell-msg bad'; m.textContent = 'Please write your brand name, your name and a phone number.'; return; }
+    if (LL.demo) { m.hidden = false; m.className = 'sell-msg ok'; m.textContent = 'This is a demo. On the real website your application reaches our team.'; return; }
+    btn.disabled = true;
+    fetch(B + 'api/partner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).then(function (r) { return r.json(); }).then(function (r) {
+      m.hidden = false; btn.disabled = false;
+      if (r.ok) { m.className = 'sell-msg ok'; m.textContent = 'Thank you! We got your application. Our team will call you within 2 working days.'; sf.reset(); } else { m.className = 'sell-msg bad'; m.textContent = r.error || 'Something went wrong.'; }
+    }).catch(function () { btn.disabled = false; m.hidden = false; m.className = 'sell-msg bad'; m.textContent = 'Network problem. Please try again.'; });
+  });
+
+  /* copy coupon code */
+  document.addEventListener('click', function (e) { var c = e.target.closest('[data-copy]'); if (!c) return; var v = c.getAttribute('data-copy'); try { navigator.clipboard.writeText(v); } catch (x) {} try { sessionStorage.setItem('ll_cp', v); } catch (x) {} c.textContent = 'Copied ✓'; setTimeout(function () { c.textContent = 'Copy Code'; }, 1800); });
   /* back to top */
   var tp = $('#totop'); if (tp) window.addEventListener('scroll', function () { tp.hidden = scrollY < 900; }, { passive: true });
 
@@ -257,8 +341,22 @@
       var sub = 0; data.c.forEach(function (it) { sub += data.m[it.id].price * it.qty; });
       var area = (co.querySelector('[name=area]:checked') || {}).value;
       var free = +co.getAttribute('data-free'), del = free > 0 && sub >= free ? 0 : +co.getAttribute(area === 'out' ? 'data-out' : 'data-in');
-      $('[data-sub]').textContent = money(sub); $('[data-del]').textContent = del ? money(del) : 'Free'; $('[data-total]').textContent = money(sub + del);
+      var dc = (cpOk && cpOk.sub === sub) ? cpOk.off : 0; if (cpOk && cpOk.sub !== sub) { cpCheck(cpOk.code, true); }
+      var dr = $('[data-disc-row]'); if (dr) { dr.hidden = !dc; if (dc) { $('[data-disc]').textContent = '−' + money(dc); $('[data-disc-code]').textContent = cpOk.code; } }
+      $('[data-sub]').textContent = money(sub); $('[data-del]').textContent = del ? money(del) : 'Free'; $('[data-total]').textContent = money(sub - dc + del);
     };
+    var cpOk = null, cpMsg = $('#cpMsg');
+    var curSub = function () { var t = 0; if (data) data.c.forEach(function (it) { t += data.m[it.id].price * it.qty; }); return t; };
+    function cpCheck(code, quiet) {
+      code = (code || '').trim(); if (!code) return;
+      if (LL.demo) { if (!quiet) { cpMsg.hidden = false; cpMsg.textContent = 'Coupons work on the real website.'; } return; }
+      var sb = curSub();
+      fetch(B + 'api/coupon?code=' + encodeURIComponent(code) + '&sub=' + sb).then(function (r) { return r.json(); }).then(function (r) {
+        cpOk = r.ok ? { code: r.code, off: r.off, sub: sb } : null; if (cpMsg) { cpMsg.hidden = false; cpMsg.className = r.ok ? 'ok' : 'bad'; cpMsg.textContent = r.ok ? 'Coupon applied: ' + r.text : r.error; } totals();
+      }).catch(function () {});
+    }
+    var cpb = $('#cpBtn'); if (cpb) cpb.addEventListener('click', function () { cpCheck($('#cpIn').value); });
+    try { var pc = sessionStorage.getItem('ll_cp'); if (pc && $('#cpIn')) { $('#cpIn').value = pc; setTimeout(function () { cpCheck(pc, true); }, 600); } } catch (e) {}
     var trxBox = $('#trxBox');
     function payT() { var v = (co.querySelector('[name=payment]:checked') || {}).value; if (trxBox) trxBox.hidden = !v || v === 'cod'; }
     $$('[name=payment]', co).forEach(function (r) { r.addEventListener('change', payT); }); payT();
@@ -284,7 +382,7 @@
       if (pay !== 'cod' && f.trx.value.replace(/\W/g, '').length < 6) bad.push(f.trx);
       if (bad.length) { bad.forEach(function (x) { x.classList.add('bad'); }); bad[0].focus(); er.textContent = 'Please fill in your name, a valid 11 digit mobile number and your full address' + (pay !== 'cod' ? ', and the Transaction ID.' : '.'); er.hidden = false; return; }
       if (!data || !data.c.length) return;
-      var body = { name: f.name.value, phone: phone, address: f.address.value, area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+      var body = { coupon: cpOk ? cpOk.code : '', name: f.name.value, phone: phone, address: f.address.value, area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
       save('ll_me', { name: body.name, phone: phone, address: body.address, area: body.area });
       btn.disabled = true; btn.textContent = 'Placing your order...';
       if (LL.demo) { // GitHub Pages preview: no server, so show a sample confirmation
@@ -300,7 +398,7 @@
           if (r.ok) { try { var ol = JSON.parse(localStorage.getItem('ll_orders') || '[]'); ol.unshift({ code: r.code, phone: phone, value: r.value || 0, t: Date.now() }); localStorage.setItem('ll_orders', JSON.stringify(ol.slice(0, 30))); } catch (x) {} px('Purchase', { currency: 'BDT', value: r.value || 0, content_ids: body.items.map(function (it) { return String(it.id); }), content_type: 'product' }, { eventID: body.event_id }); localStorage.removeItem('ll_cart'); location.href = r.url; }
           else { er.textContent = r.error || 'Something went wrong.'; er.hidden = false; btn.disabled = false; btn.textContent = 'Confirm order'; }
         })
-        .catch(function () { er.textContent = 'Network problem. Please try again, or order on WhatsApp.'; er.hidden = false; btn.disabled = false; btn.textContent = 'Confirm order'; });
+        .catch(function () { er.textContent = 'Network problem. Please check your internet and try again.'; er.hidden = false; btn.disabled = false; btn.textContent = 'Confirm order'; });
     });
   }
 

@@ -76,3 +76,35 @@ function ll_assign_brands(PDO $pdo): void {
         $up->execute([$list[$n % count($list)], $r['id']]);
     }
 }
+
+/* ---------- coupons (admin > Coupons). Stored in settings 'coupons' as JSON. ---------- */
+function ll_coupons(bool $all = false): array {
+    $L = json_decode(S('coupons'), true); if (!is_array($L)) return [];
+    $now = date('Y-m-d');
+    return array_values(array_filter($L, fn($c) => $all || (!empty($c['on']) && ($c['code'] ?? '') !== '' && (($c['ends'] ?? '') === '' || $c['ends'] >= $now))));
+}
+/** Money off for a coupon on this subtotal (0 if it does not apply). */
+function ll_coupon_off(array $c, int $sub): int {
+    if ($sub < (int)($c['min'] ?? 0)) return 0;
+    $v = (int)($c['value'] ?? 0); $off = ($c['type'] ?? 'pct') === 'flat' ? $v : (int)floor($sub * $v / 100);
+    if ((int)($c['max'] ?? 0) > 0) $off = min($off, (int)$c['max']);
+    return max(0, min($off, $sub));
+}
+function ll_coupon_find(string $code): ?array { $code = strtoupper(trim($code)); foreach (ll_coupons() as $c) if (strtoupper($c['code']) === $code) return $c; return null; }
+/** Best public coupon for one unit at this price: [coupon, price after] or null. */
+function ll_best_coupon(int $price): ?array {
+    static $pub = null; if ($pub === null) $pub = array_values(array_filter(ll_coupons(), fn($c) => empty($c['hidden'])));
+    $best = null; foreach ($pub as $c) { $o = ll_coupon_off($c, $price); if ($o > 0 && (!$best || $o > $best[2])) $best = [$c, $price - $o, $o]; }
+    return $best;
+}
+function ll_coupon_text(array $c): string {
+    $t = ($c['type'] ?? 'pct') === 'flat' ? money($c['value']) . ' off' : (int)$c['value'] . '% off';
+    if ((int)($c['max'] ?? 0) > 0 && ($c['type'] ?? 'pct') !== 'flat') $t .= ' up to ' . money($c['max']);
+    if ((int)($c['min'] ?? 0) > 0) $t .= ' on orders over ' . money($c['min']);
+    return $t;
+}
+
+function ll_partners_table(): void {
+    static $done = false; if ($done) return; $done = true;
+    db()->exec("CREATE TABLE IF NOT EXISTS partners (id INTEGER PRIMARY KEY AUTOINCREMENT, brand TEXT, name TEXT, phone TEXT, email TEXT, city TEXT, cats TEXT, link TEXT, items TEXT, msg TEXT, status TEXT DEFAULT 'new', created TEXT)");
+}

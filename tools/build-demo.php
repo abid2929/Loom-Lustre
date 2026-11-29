@@ -51,7 +51,7 @@ function render(string $kind, string $arg): string {
 function put(string $file, string $html): void { @mkdir(dirname($file), 0755, true); file_put_contents($file, $html); }
 if (is_dir($out)) { fwrite(STDERR, "docs/ already exists. Move or delete it first, then run again.\n"); exit(1); }
 @mkdir($out);
-$routes = ['', 'shop', 'categories', 'luxe', 'luxe-all', 'luxe-categories', 'luxe-global', 'luxe-ind', 'd/women', 'd/men', 'd/kids', 'd/home', 'd/beauty', 'new', 'sale', 'search', 'cart', 'checkout', 'wishlist', 'about', 'contact', 'track', 'brands', 'login'];
+$routes = ['', 'shop', 'categories', 'luxe', 'luxe-all', 'luxe-categories', 'luxe-global', 'luxe-ind', 'd/women', 'd/men', 'd/kids', 'd/home', 'd/beauty', 'new', 'sale', 'search', 'cart', 'checkout', 'wishlist', 'about', 'sell', 'contact', 'track', 'brands', 'login'];
 foreach ($pdo->query("SELECT DISTINCT brand FROM products WHERE active=1 AND brand<>''") as $b) $routes[] = 'brand/' . brand_slug($b['brand']);
 foreach ($pdo->query('SELECT slug FROM categories WHERE active=1') as $c) $routes[] = 'c/' . $c['slug'];
 foreach ($pdo->query('SELECT slug FROM collections WHERE active=1') as $c) $routes[] = 'collection/' . $c['slug'];
@@ -71,5 +71,6 @@ foreach ($pdo->query('SELECT * FROM products WHERE active=1') as $r) $rows[] = [
 put($out . '/api/products.json', json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 exec('cp -r ' . escapeshellarg($root . '/assets') . ' ' . escapeshellarg($out . '/assets'));
 copy($root . '/favicon.ico', $out . '/favicon.ico');
+copy($root . '/sw.js', $out . '/sw.js');
 touch($out . '/.nojekyll');
 echo "Demo built in docs/ (" . count($routes) . " pages, " . count($views) . " admin pages)\n";

@@ -65,8 +65,8 @@ $q = $pdo->prepare('SELECT role, active FROM admins WHERE username=?'); $q->exec
 if (!$cur || !(int)$cur['active']) { $_SESSION = []; out(['error' => 'login'], 401); }
 $_SESSION['u']['role'] = isset(ROLES[$cur['role']]) ? $cur['role'] : 'staff';
 
-$READ = ['products' => 'products', 'categories' => 'products', 'collections' => 'products', 'reviews' => 'reviews', 'banners' => 'banners', 'site' => 'dashboard', 'orders' => 'orders'];
-$WRITE = ['products' => 'products', 'categories' => 'categories', 'collections' => 'collections', 'reviews' => 'reviews', 'banners' => 'banners', 'site' => 'settings'];
+$READ = ['products' => 'products', 'categories' => 'products', 'collections' => 'products', 'reviews' => 'reviews', 'banners' => 'banners', 'coupons' => 'banners', 'site' => 'dashboard', 'orders' => 'orders'];
+$WRITE = ['products' => 'products', 'categories' => 'categories', 'collections' => 'collections', 'reviews' => 'reviews', 'banners' => 'banners', 'coupons' => 'banners', 'site' => 'settings'];
 
 if ($a === 'get') {
   $c = (string)($_GET['c'] ?? '');
@@ -139,6 +139,43 @@ if ($a === 'upload') {
   if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'Could not save the image.'], 500);
   out(['ok' => 1, 'i' => $ext === 'gif' ? "uploads/$name" : ll_make_sizes("uploads/$name")]);   // fast WebP + phone/card copies
 }
+
+if ($a === 'import_csv') {   // bulk add / update products from a spreadsheet (CSV), v1.9.1
+  need('products'); @set_time_limit(300);
+  $rows = (array)(body()['rows'] ?? []); if (!$rows) out(['error' => 'The file has no products.'], 400); if (count($rows) > 3000) out(['error' => 'Up to 3000 products at a time, please split the file.'], 400);
+  $cats = []; foreach ($pdo->query('SELECT id, name, slug FROM categories') as $c) { $cats[strtolower($c['slug'])] = (int)$c['id']; $cats[strtolower($c['name'])] = (int)$c['id']; }
+  $now = date('Y-m-d H:i:s'); $add = 0; $upd = 0; $skip = []; $newCats = [];
+  $find = $pdo->prepare('SELECT id FROM products WHERE ext_id=? AND ext_id<>\'\'');
+  $ins = $pdo->prepare('INSERT INTO products (name,slug,category_id,brand,price,old_price,images,shades,size,sizes,stock,short,description,tags,ext_id,is_new,active,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,1,?,?)');
+  $up = $pdo->prepare('UPDATE products SET name=?,category_id=?,brand=?,price=?,old_price=?,images=CASE WHEN ?=\'[]\' THEN images ELSE ? END,shades=?,size=?,sizes=?,stock=?,short=?,description=?,tags=?,updated=? WHERE id=?');
+  $pdo->beginTransaction();
+  foreach ($rows as $i => $r) {
+    $r = array_change_key_case(array_map(fn($v) => is_string($v) ? trim($v) : '', (array)$r));
+    $g = fn(...$ks) => (function () use ($ks, $r) { foreach ($ks as $k) if (($r[$k] ?? '') !== '') return $r[$k]; return ''; })();
+    $name = ll_clean($g('name', 'title', 'product'), 160); $price = (int)preg_replace('~[^0-9]~', '', $g('price', 'sale price', 'selling price'));
+    if ($name === '' || $price <= 0) { $skip[] = $i + 2; continue; }
+    $cn = $g('category', 'cat', 'category slug'); $cid = $cats[strtolower($cn)] ?? 0;
+    if (!$cid && $cn !== '') { $sl = ll_slug_free('categories', $cn); $pdo->prepare('INSERT INTO categories (name, slug, active, sort) VALUES (?,?,1,99)')->execute([ll_clean($cn, 60), $sl]); $cid = (int)$pdo->lastInsertId(); $cats[strtolower($cn)] = $cats[$sl] = $cid; $newCats[] = $cn; }
+    $imgs = array_values(array_filter(preg_split('~\s*[|;\n]\s*~', $g('images', 'image', 'photo', 'photos', 'image url')), fn($u) => preg_match('~^(https://[^\s"<>]+|uploads/[\w./-]+|assets/[\w./-]+)$~', $u)));
+    $old = (int)preg_replace('~[^0-9]~', '', $g('mrp', 'old price', 'old_price', 'regular price')); if ($old <= $price) $old = 0;
+    $stock = $g('stock', 'qty', 'quantity'); $stock = $stock === '' ? 20 : max(0, (int)$stock);
+    $sizes = implode(', ', array_filter(array_map('trim', preg_split('~[,|/]~', $g('sizes', 'size')))));
+    $shades = implode(', ', array_filter(array_map('trim', preg_split('~[,|/]~', $g('colours', 'colors', 'colour', 'color', 'shades')))));
+    $tags = []; foreach (['material', 'occasion', 'pattern'] as $k) if (($r[$k] ?? '') !== '') $tags[] = "$k:" . ll_clean($r[$k], 40); if ($g('tags') !== '') $tags[] = ll_clean($g('tags'), 200);
+    $sku = ll_clean($g('sku', 'code', 'id'), 60); $desc = ll_clean($g('description', 'details'), 4000); $short = ll_clean($g('short', 'short description'), 300);
+    $J = json_encode($imgs, JSON_UNESCAPED_SLASHES); $brand = ll_clean($g('brand'), 60);
+    $id = 0; if ($sku !== '') { $find->execute([$sku]); $id = (int)$find->fetchColumn(); }
+    if ($id) {   // update: an empty cell keeps what the product already has
+      $cur = $pdo->query('SELECT * FROM products WHERE id=' . $id)->fetch();
+      $k = fn($v, $col) => $v === '' ? $cur[$col] : $v;
+      $up->execute([$name, $cid ?: $cur['category_id'], $k($brand, 'brand'), $price, $g('mrp', 'old price', 'old_price', 'regular price') === '' ? $cur['old_price'] : $old, $J, $J, $k($shades, 'shades'), $cur['size'], $k($sizes, 'sizes'), $g('stock', 'qty', 'quantity') === '' ? $cur['stock'] : $stock, $k($short, 'short'), $k($desc, 'description'), $tags ? implode(', ', $tags) : $cur['tags'], $now, $id]); $upd++; }
+    else { $ins->execute([$name, ll_slug_free('products', $name), $cid ?: null, $brand, $price, $old, $J, $shades, '', $sizes, $stock, $short, $desc, implode(', ', $tags), $sku, $now, $now]); $add++; }
+  }
+  $pdo->commit();
+  out(['ok' => 1, 'added' => $add, 'updated' => $upd, 'skipped' => $skip, 'new_cats' => array_values(array_unique($newCats))]);
+}
+if ($a === 'partners') { need('customers'); ll_partners_table(); out(['data' => $pdo->query('SELECT * FROM partners ORDER BY id DESC LIMIT 500')->fetchAll()]); }
+if ($a === 'partner_set') { need('customers'); ll_partners_table(); $b = body(); $id = (int)($b['id'] ?? 0); if (!empty($b['del'])) $pdo->prepare('DELETE FROM partners WHERE id=?')->execute([$id]); else $pdo->prepare('UPDATE partners SET status=? WHERE id=?')->execute([in_array($b['status'] ?? '', ['new', 'talking', 'approved', 'rejected'], true) ? $b['status'] : 'new', $id]); out(['ok' => 1]); }
 
 if ($a === 'pull') {   // copy online product photos to this server
   need('products'); @set_time_limit(300);

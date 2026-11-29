@@ -10,7 +10,7 @@ const I = {
   box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>', layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h6v18H6a2 2 0 0 1-2-2zM12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
   stock: '<path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8M7 17h10"/>', cart: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
   truck: '<path d="M2 6h11v10H2zM13 9h5l3 3v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
-  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   cms: '<path d="M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z"/>', chart: '<path d="M3 20h18M6 16l4-5 4 3 5-7"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', store: '<path d="M4 9h16l-1-5H5zM5 9v11h14V9M9 20v-6h6v6"/>', pay: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
@@ -128,10 +128,10 @@ function can(p) { if (!ME) return false; if (ME.role === "super") return true; c
 /* ---------- navigation ---------- */
 const NAV = [
   ["dashboard", "Dashboard", "dash", "dashboard", "ড্যাশবোর্ড"], ["orders", "Orders", "cart", "orders", "অর্ডার"], ["products", "Products", "box", "products", "প্রোডাক্ট"], ["inventory", "Stock", "stock", "inventory", "স্টক"],
-  ["categories", "Categories", "layers", "categories", "ক্যাটাগরি"], ["collections", "Collections", "book", "collections", "কালেকশন"], ["banners", "Banners", "image", "banners", "ব্যানার"], ["cms", "Homepage", "cms", "cms", "হোমপেজ"],
-  ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"], ["lock", "Site lock", "lock", "lock", "সাইট লক"]
+  ["categories", "Categories", "layers", "categories", "ক্যাটাগরি"], ["collections", "Collections", "book", "collections", "কালেকশন"], ["banners", "Banners", "image", "banners", "ব্যানার"], ["coupons", "Coupons", "tag", "banners", "কুপন"], ["cms", "Homepage", "cms", "cms", "হোমপেজ"],
+  ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["sellers", "Sellers", "store", "customers", "সেলার আবেদন"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"], ["lock", "Site lock", "lock", "lock", "সাইট লক"]
 ];
-const SETTINGS = [["store", "Shop info", "store", "দোকানের তথ্য"], ["delivery", "Delivery charge", "truck", "ডেলিভারি চার্জ"], ["payment", "Payment (bKash/COD)", "pay", "পেমেন্ট"], ["courier", "Steadfast courier", "box", "স্টেডফাস্ট কুরিয়ার"], ["pixel", "Facebook Pixel", "target", "ফেসবুক পিক্সেল"], ["seo", "Google SEO", "globe", "গুগল এসইও"], ["security", "Password", "lock", "পাসওয়ার্ড"]];
+const SETTINGS = [["store", "Shop info", "store", "দোকানের তথ্য"], ["delivery", "Delivery charge", "truck", "ডেলিভারি চার্জ"], ["payment", "Payment (bKash/COD)", "pay", "পেমেন্ট"], ["courier", "Steadfast courier", "box", "স্টেডফাস্ট কুরিয়ার"], ["sms", "SMS alerts", "sms", "এসএমএস"], ["pixel", "Facebook Pixel", "target", "ফেসবুক পিক্সেল"], ["seo", "Google SEO", "globe", "গুগল এসইও"], ["security", "Password", "lock", "পাসওয়ার্ড"]];
 const NL = (en, bn) => `<span class="nt notr">${en}<small>${bn}</small></span>`;
 function drawNav() {
   const pend = (DB.orders || []).filter(o => o.status === "pending").length;
@@ -158,7 +158,7 @@ async function route() {
   const [p, a, b] = (location.hash.slice(1) || "dashboard").split("/");
   drawNav(); window.scrollTo(0, 0);
   const V = $("#view"); V.innerHTML = '<div class="empty">Loading…</div>';
-  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
+  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, coupons: Coupons, sellers: Sellers, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
   const fn = map[p] || Dash; try { await fn(V, a, b) } catch (e) { console.error(e); V.innerHTML = `<div class="card card-b">Something went wrong: ${esc(e.message)}</div>` }
 }
 function title(t) { $("#pageTitle").textContent = t; document.title = t + " · Loom & Lustre Admin" }

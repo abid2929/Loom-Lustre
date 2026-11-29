@@ -29,6 +29,37 @@ if ($page === 'api') {
         foreach ($rows as $r) $out[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'url' => url('p/' . $r['slug']), 'img' => img_small(p_image($r)), 'price' => (int)$r['price'], 'old' => (int)$r['old_price'], 'size' => $r['size'], 'stock' => (int)$r['stock'], 'shades' => list_csv((string)$r['shades'])];
         json_out($out);
     }
+    if ($a === 'suggest') {   // search box suggestions: products, brands, categories
+        $s = trim(mb_strtolower((string)($_GET['q'] ?? ''))); if (mb_strlen($s) < 2) json_out(['p' => [], 'b' => [], 'c' => []]);
+        $lk = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
+        $st = db()->prepare("SELECT p.name,p.slug,p.price,p.old_price,p.images,p.brand FROM products p WHERE p.active=1 AND (LOWER(p.name) LIKE ? ESCAPE '\\' OR LOWER(p.brand) LIKE ? ESCAPE '\\' OR LOWER(p.tags) LIKE ? ESCAPE '\\') ORDER BY (LOWER(p.name) LIKE ? ESCAPE '\\') DESC, p.sold DESC LIMIT 6");
+        $st->execute([$lk, $lk, $lk, $s . '%']);
+        $P = []; foreach ($st->fetchAll() as $r) $P[] = ['n' => $r['name'], 'u' => url('p/' . $r['slug']), 'i' => img_small(p_image($r)), 'pr' => money($r['price']), 'b' => $r['brand']];
+        $B = []; foreach (ll_brands() as $k => $b) if (mb_strpos(mb_strtolower($b['name']), $s) !== false) { $B[] = ['n' => $b['name'], 'u' => url('brand/' . $k)]; if (count($B) >= 4) break; }
+        $C = []; foreach (categories() as $c) if (mb_strpos(mb_strtolower($c['name']), $s) !== false) { $C[] = ['n' => $c['name'], 'u' => url('c/' . $c['slug'])]; if (count($C) >= 4) break; }
+        json_out(['p' => $P, 'b' => $B, 'c' => $C]);
+    }
+    if ($a === 'partner' && $_SERVER['REQUEST_METHOD'] === 'POST') {   // "Sell on Loom & Lustre" applications
+        if (!rate_ok('partner', 5, 3600)) json_out(['ok' => false, 'error' => 'Too many tries. Please try again later.'], 429);
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        if (($in['web'] ?? '') !== '') json_out(['ok' => true]);   // bot trap
+        $f = []; foreach (['brand' => 80, 'name' => 80, 'phone' => 20, 'email' => 120, 'city' => 60, 'cats' => 200, 'link' => 300, 'items' => 20, 'msg' => 1000] as $k => $n) $f[$k] = ll_clean((string)($in[$k] ?? ''), $n);
+        if ($f['brand'] === '' || $f['name'] === '' || !preg_match('/^\+?[0-9 -]{8,20}$/', $f['phone'])) json_out(['ok' => false, 'error' => 'Please write your brand name, your name and a phone number.'], 422);
+        if ($f['email'] !== '' && !filter_var($f['email'], FILTER_VALIDATE_EMAIL)) json_out(['ok' => false, 'error' => 'Please check the email address.'], 422);
+        ll_partners_table();
+        db()->prepare('INSERT INTO partners (brand,name,phone,email,city,cats,link,items,msg,status,created) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([$f['brand'], $f['name'], $f['phone'], $f['email'], $f['city'], $f['cats'], $f['link'], $f['items'], $f['msg'], 'new', date('Y-m-d H:i:s')]);
+        $to = S('notify_email') ?: S('email');
+        if ($to !== '') @mail($to, 'New seller application: ' . $f['brand'] . ' - ' . S('shop_name'), "Brand: {$f['brand']}\nName: {$f['name']}\nPhone: {$f['phone']}\nEmail: {$f['email']}\nCity: {$f['city']}\nCategories: {$f['cats']}\nProducts: {$f['items']}\nLink: {$f['link']}\n\n{$f['msg']}", 'Content-Type: text/plain; charset=UTF-8');
+        json_out(['ok' => true]);
+    }
+    if ($a === 'coupon') {
+        if (!rate_ok('coupon', 30, 600)) json_out(['ok' => false, 'error' => 'Too many tries. Please wait a little.'], 429);
+        $c = ll_coupon_find((string)($_GET['code'] ?? '')); $sub = max(0, (int)($_GET['sub'] ?? 0));
+        if (!$c) json_out(['ok' => false, 'error' => 'This coupon code is not valid.']);
+        $off = ll_coupon_off($c, $sub);
+        if ($off <= 0) json_out(['ok' => false, 'error' => 'Add items worth ' . money((int)$c['min']) . ' or more to use this code.']);
+        json_out(['ok' => true, 'code' => strtoupper($c['code']), 'off' => $off, 'text' => ll_coupon_text($c)]);
+    }
     if ($a === 'order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
         if (!empty($in['website'])) json_out(['ok' => false, 'error' => 'Spam'], 400); // honeypot
@@ -59,24 +90,26 @@ if ($page === 'api') {
         if (!$items) json_out(['ok' => false, 'error' => 'Your bag is empty or the items are sold out.'], 422);
         $free = (int)S('free_over');
         $del = ($free > 0 && $sub >= $free) ? 0 : (int)S($area === 'out' ? 'delivery_out' : 'delivery_in');
+        $disc = 0; $cpc = '';
+        if (($in['coupon'] ?? '') !== '' && ($cp = ll_coupon_find((string)$in['coupon']))) { $disc = ll_coupon_off($cp, $sub); if ($disc > 0) { $cpc = strtoupper($cp['code']); $note = trim('Coupon ' . $cpc . ' -' . $disc . ($note !== '' ? ' | ' . $note : '')); } }
         $code = 'LL' . date('ymd') . strtoupper(substr(bin2hex(random_bytes(3)), 0, 4));
         $now = date('Y-m-d H:i:s');
         $pdo = db();
         $pdo->beginTransaction();
         $pdo->prepare('INSERT INTO orders(code,name,phone,address,area,note,items,subtotal,delivery,total,ip,created,updated,payment,trx_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub, $del, $sub + $del, client_ip(), $now, $now, $pay, $pay === 'cod' ? '' : $trx]);
+            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub - $disc, $del, $sub - $disc + $del, client_ip(), $now, $now, $pay, $pay === 'cod' ? '' : $trx]);
         $dec = $pdo->prepare('UPDATE products SET stock=MAX(0,stock-?), sold=sold+? WHERE id=?');
         foreach ($items as $it) $dec->execute([$it['qty'], $it['qty'], $it['id']]);
         $pdo->commit();
         if (S('notify_email') !== '' && function_exists('mail')) {
             $lines = array_map(fn($i) => "- {$i['name']}" . ($i['shade'] ? " ({$i['shade']})" : '') . " x{$i['qty']} = " . $i['qty'] * $i['price'], $items);
-            @mail(S('notify_email'), "New order $code - " . S('shop_name'), "Name: $name\nPhone: $phone\nAddress: $addr\n\n" . implode("\n", $lines) . "\n\nTotal: " . ($sub + $del), 'Content-Type: text/plain; charset=UTF-8');
+            @mail(S('notify_email'), "New order $code - " . S('shop_name'), "Name: $name\nPhone: $phone\nAddress: $addr\n\n" . implode("\n", $lines) . "\n\n" . ($disc ? "Coupon: -$disc\n" : '') . "Total: " . ($sub - $disc + $del), 'Content-Type: text/plain; charset=UTF-8');
         }
-        $o = ['name' => $name, 'code' => $code, 'total' => $sub + $del];
+        $o = ['name' => $name, 'code' => $code, 'total' => $sub - $disc + $del];
         send_sms($phone, fill_tpl(S('sms_order'), $o));
         $eid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['event_id'] ?? '')) ?: 'order-' . $code;
-        capi_event('Purchase', $eid, ['currency' => 'BDT', 'value' => $sub + $del, 'content_ids' => array_map(fn($i) => (string)$i['id'], $items), 'content_type' => 'product', 'num_items' => array_sum(array_column($items, 'qty'))], ['phone' => $phone, 'name' => $name]);
-        json_out(['ok' => true, 'value' => $sub + $del, 'code' => $code, 'url' => url('order/' . $code . '?ph=' . substr($phone, -4))]);
+        capi_event('Purchase', $eid, ['currency' => 'BDT', 'value' => $sub - $disc + $del, 'content_ids' => array_map(fn($i) => (string)$i['id'], $items), 'content_type' => 'product', 'num_items' => array_sum(array_column($items, 'qty'))], ['phone' => $phone, 'name' => $name]);
+        json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => url('order/' . $code . '?ph=' . substr($phone, -4))]);
     }
     if ($a === 'review' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
@@ -107,7 +140,7 @@ if ($route === 'sitemap.xml') {
     };
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
     echo $u('', '', '', '1.0');
-    foreach (['shop' => '0.9', 'categories' => '0.8', 'luxe' => '0.8', 'new' => '0.7', 'sale' => '0.7', 'about' => '0.4', 'contact' => '0.4'] as $r => $pr) echo $u($r, '', '', $pr);
+    foreach (['shop' => '0.9', 'categories' => '0.8', 'luxe' => '0.8', 'new' => '0.7', 'sale' => '0.7', 'about' => '0.4', 'sell' => '0.4', 'contact' => '0.4'] as $r => $pr) echo $u($r, '', '', $pr);
     foreach (array_keys(nk_depts()) as $dk) echo $u('d/' . $dk, '', '', '0.9');
     foreach (db()->query('SELECT slug FROM categories WHERE active=1') as $c) echo $u('c/' . $c['slug'], '', '', '0.8');
     foreach (db()->query('SELECT slug FROM collections WHERE active=1') as $c) echo $u('collection/' . $c['slug'], '', '', '0.7');
@@ -120,7 +153,7 @@ if ($route === 'sitemap.xml') {
 switch ($page) {
 case '':
     require_once LL_ROOT . '/inc/admin_data.php';
-    $slides = array_values(array_filter(ll_banners(), fn($b) => !empty($b['on']) && ($b['img'] ?? '') !== ''));
+    $slides = array_values(array_filter(ll_banners(), fn($b) => !empty($b['on']) && ($b['img'] ?? '') !== '' && in_array($b['page'] ?? '', ['', 'home'], true)));
     if ($slides) $GLOBALS['ll_preload'] = [img_small($slides[0]['img']), img_url($slides[0]['img'])];
     page_head('', '', '', 'home');
     $cats = categories();
@@ -166,10 +199,14 @@ case '':
     <?php $sw = nk_cat_imgs('westernwear', 3)[2] ?? ''; if ($sw !== ''): ?><a href="<?= url('sale') ?>" class="nk-sale only-m"><span><?= nk_img($sw, '', 300, 360) ?><i>SALE</i></span><b>Sale</b></a><?php endif; ?>
     <?php $cby = []; foreach ($cats as $c) $cby[$c['slug']] = $c;
     // Same order and names as the Nykaa Fashion row (lingerie skipped).
-    foreach (['westernwear' => ['Westernwear', ''], 'ethnic' => ['Indianwear', ''], 'men' => ['Men', ''], 'footwear' => ['Footwear', 'assets/img/p/fw-pink-stilettos.webp'], 'bags' => ['Bags', 'assets/img/p/bag-woven-tote.webp'], 'kids' => ['Kids', ''], 'activewear' => ['Activewear', ''], 'jewellery' => ['Jewellery', ''], 'sneakers' => ['Sneakers', ''], 'watches' => ['Watches', ''], 'home' => ['Home', '']] as $sl => [$nm, $im]):
-        if (!isset($cby[$sl]) || ($offs[$sl]['n'] ?? 0) === 0) continue; $im = nk_tile_img($sl, ($im !== '' && is_file(LL_ROOT . '/' . $im)) ? $im : $cby[$sl]['image']); ?>
+    foreach (['westernwear' => ['Westernwear', ''], 'ethnic' => ['Indianwear', ''], 'men' => ['Men', ''], 'footwear' => ['Footwear', 'assets/img/p/fw-pink-stilettos.webp'], 'bags' => ['Bags', 'assets/img/p/bag-woven-tote.webp'], 'kids' => ['Kids', ''], 'activewear' => ['Activewear', ''], 'jewellery' => ['Jewellery', ''], 'sneakers' => ['Sneakers', ''], 'watches' => ['Watches', ''], 'eyewear' => ['Sunglasses', ''], 'home' => ['Home', '']] as $sl => [$nm, $im]):
+        if (!isset($cby[$sl]) || ($offs[$sl]['n'] ?? 0) === 0) continue;
+        $cut = 'assets/img/cut/' . $sl . '.webp';
+        if (is_file(LL_ROOT . '/' . $cut)): $hue = ['westernwear' => '#f6c9d8', 'ethnic' => '#f7d3b8', 'men' => '#cfdcef', 'footwear' => '#efd9cf', 'bags' => '#f3cfc9', 'kids' => '#d6e8f7', 'activewear' => '#d4ecdc', 'jewellery' => '#f4e3b8', 'sneakers' => '#e1dcf3', 'watches' => '#e6e1da', 'eyewear' => '#f3e0c8', 'home' => '#e4ebd5'][$sl] ?? '#f1dde3'; ?>
+    <a href="<?= url('c/' . $sl) ?>" class="ct" style="--c:<?= $hue ?>"><span class="ct-c"><img src="<?= e(url($cut)) ?>" alt="" width="360" height="520" loading="eager" decoding="async"></span><b><?= e($nm) ?></b></a>
+    <?php else: $im = nk_tile_img($sl, ($im !== '' && is_file(LL_ROOT . '/' . $im)) ? $im : $cby[$sl]['image']); ?>
     <a href="<?= url('c/' . $sl) ?>"><span><?= nk_img($im, '', 300, 360, false, ' sizes="(max-width:860px) 80px, 125px"') ?></span><b><?= e($nm) ?></b></a>
-    <?php endforeach; ?>
+    <?php endif; endforeach; ?>
   </div>
 </section>
 <?php endif; ?>
@@ -431,7 +468,7 @@ case 'brands':
     page_foot();
     break;
 
-case 'shop': case 'brand': case 'c': case 'new': case 'sale': case 'search': case 'collection': case 'luxe-all': case 'luxe-global': case 'luxe-ind':
+case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case 'search': case 'collection': case 'luxe-all': case 'luxe-global': case 'luxe-ind':
     $where = ''; $args = []; $title = 'All Products'; $sub = 'Every product in our shop'; $active = 'shop'; $banner = '';
     if ($page === 'luxe-all') { ll_lux(true); $title = 'Luxe Edit'; $sub = 'Every piece in our Luxe store'; $active = 'luxe-all'; }
     if ($page === 'luxe-global') { ll_lux(true); $title = 'Global Luxe'; $sub = 'Designer bags, watches, sunglasses, heels and gowns'; $active = 'luxe-global'; $where = "c.slug IN ('lx-bags','lx-watches','lx-eyewear','lx-heels','lx-gowns')"; }
@@ -441,6 +478,9 @@ case 'shop': case 'brand': case 'c': case 'new': case 'sale': case 'search': cas
         if (!$cat) { not_found(); break; }
         if (strpos($cat['slug'], 'lx-') === 0) ll_lux(true);
         $where = 'p.category_id=?'; $args = [$cat['id']]; $title = $cat['name']; $sub = $cat['tagline']; $active = 'c/' . $cat['slug']; $banner = $cat['image'];
+    } elseif ($page === 'all') {
+        $dk = (string)($parts[1] ?? ''); if (!isset(LL_DEPTS[$dk])) { not_found(); break; }
+        [$where, $args] = nk_dept_where($dk); $dn = LL_DEPTS[$dk][0]; $title = $dk === 'home' ? 'Home Decor' : $dn; $sub = LL_DEPTS[$dk][1]; $active = 'all/' . $dk;
     } elseif ($page === 'brand') {
         $bs = brand_slug((string)($parts[1] ?? '')); $bn = '';
         foreach (db()->query("SELECT DISTINCT brand FROM products WHERE active=1 AND brand<>''")->fetchAll(PDO::FETCH_COLUMN) as $x) if (brand_slug($x) === $bs) $bn = $x;
@@ -475,14 +515,15 @@ case 'shop': case 'brand': case 'c': case 'new': case 'sale': case 'search': cas
     }
     /* ---- Nykaa-style filters (applied on the list above; every choice is a link/checkbox in the URL) ---- */
     $base = $list; $G = fn($k) => array_values(array_filter(array_map('strval', (array)($_GET[$k] ?? [])), 'strlen'));
-    $fc = $G('fc'); $fb = $G('b'); $fs = $G('sz'); $fcol = $G('col'); $pr = (string)($_GET['pr'] ?? ''); $fo = (int)($_GET['off'] ?? 0); $fn = (int)($_GET['nw'] ?? 0);
+    $fc = $G('fc'); $fb = $G('b'); $fs = $G('sz'); $fcol = $G('col'); $fat = ['mat' => $G('mat'), 'occ' => $G('occ'), 'pat' => $G('pat'), 'cur' => $G('cur')]; $pr = (string)($_GET['pr'] ?? ''); $fo = (int)($_GET['off'] ?? 0); $fn = (int)($_GET['nw'] ?? 0);
     $prs = ['0-999' => 'Under ' . money(1000), '1000-2499' => money(1000) . ' to ' . money(2499), '2500-4999' => money(2500) . ' to ' . money(4999), '5000-14999' => money(5000) . ' to ' . money(14999), '15000-0' => money(15000) . ' and above'];
     if (!isset($prs[$pr])) $pr = '';
     $psz = fn($p) => list_csv((string)($p['sizes'] ?? '') ?: (preg_match('~^(XS|S|M|L|XL|XXL|Free|\d{2})~', (string)$p['size']) ? (string)$p['size'] : ''));
     $pcol = fn($p) => array_values(array_unique(array_filter(array_map('ll_color_of', list_csv((string)$p['shades']) ?: [$p['name']]))));
     $pof = fn($p) => $p['old_price'] > $p['price'] ? (int)round(100 - $p['price'] * 100 / $p['old_price']) : 0;
     $age = fn($p) => (time() - (strtotime((string)$p['created']) ?: time())) / 86400;
-    $pass = function ($p, $skip = '') use ($fc, $fb, $fs, $fcol, $pr, $fo, $fn, $psz, $pcol, $pof, $age) {
+    $pass = function ($p, $skip = '') use ($fc, $fb, $fs, $fcol, $fat, $pr, $fo, $fn, $psz, $pcol, $pof, $age) {
+        foreach ($fat as $ak => $av) if ($skip !== $ak && $av && !array_intersect($av, ll_attrs($p)[$ak])) return false;
         if ($skip !== 'fc' && $fc && !in_array($p['cat_slug'], $fc, true)) return false;
         if ($skip !== 'b' && $fb && !in_array(brand_slug((string)$p['brand']), $fb, true)) return false;
         if ($skip !== 'sz' && $fs && !array_intersect($fs, $psz($p))) return false;
@@ -499,9 +540,10 @@ case 'shop': case 'brand': case 'c': case 'new': case 'sale': case 'search': cas
     $szo = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size']; uksort($f_sz, fn($a, $b) => (array_search($a, $szo) === false ? 99 + (int)$a : array_search($a, $szo)) <=> (array_search($b, $szo) === false ? 99 + (int)$b : array_search($b, $szo)));
     $f_pr = $facet('pr', function ($p) use ($prs) { foreach ($prs as $k => $_) { [$lo, $hi] = array_map('intval', explode('-', $k)); if ($p['price'] >= $lo && (!$hi || $p['price'] <= $hi)) return [$k]; } return []; });
     $f_off = $facet('off', fn($p) => array_filter([10, 20, 30, 40, 50], fn($m) => $pof($p) >= $m));
+    $f_at = []; foreach (['mat', 'occ', 'pat', 'cur'] as $ak) { $f_at[$ak] = $facet($ak, fn($p) => ll_attrs($p)[$ak]); arsort($f_at[$ak]); }
     $f_nw = $facet('nw', fn($p) => array_filter([7, 30, 90], fn($d) => $age($p) <= $d));
     $catn = []; foreach (categories() as $c) $catn[$c['slug']] = $c['name']; $f_cat = array_filter(array_replace(array_fill_keys(array_keys($catn), 0), $f_cat));
-    $state = array_filter(['q' => $_GET['q'] ?? '', 'c' => $_GET['c'] ?? '', 'sort' => $sort, 'max' => $max ?: '', 'fc' => $fc, 'b' => $fb, 'sz' => $fs, 'col' => $fcol, 'pr' => $pr, 'off' => $fo ?: '', 'nw' => $fn ?: ''], fn($v) => $v !== '' && $v !== []);
+    $state = array_filter(['q' => $_GET['q'] ?? '', 'c' => $_GET['c'] ?? '', 'sort' => $sort, 'max' => $max ?: '', 'fc' => $fc, 'b' => $fb, 'sz' => $fs, 'col' => $fcol, 'mat' => $fat['mat'], 'occ' => $fat['occ'], 'pat' => $fat['pat'], 'cur' => $fat['cur'], 'pr' => $pr, 'off' => $fo ?: '', 'nw' => $fn ?: ''], fn($v) => $v !== '' && $v !== []);
     $lnk = function (array $ch) use ($state, $active) { $s = $state; foreach ($ch as $k => $v) { if ($v === null) unset($s[$k]); else $s[$k] = $v; } $s = array_filter($s, fn($v) => $v !== '' && $v !== []); return url($active) . ($s ? '?' . http_build_query($s) : ''); };
     $tog = function (string $k, string $v) use ($state, $lnk) { $a = (array)($state[$k] ?? []); $a = in_array($v, $a, true) ? array_values(array_diff($a, [$v])) : array_merge($a, [$v]); return $lnk([$k => $a ?: null]); };
     $chips = [];
@@ -509,32 +551,51 @@ case 'shop': case 'brand': case 'c': case 'new': case 'sale': case 'search': cas
     foreach ($fb as $v) $chips[] = [ll_brands()[$v]['name'] ?? $v, $tog('b', $v)];
     foreach ($fs as $v) $chips[] = ['Size ' . $v, $tog('sz', $v)];
     foreach ($fcol as $v) $chips[] = [ucfirst($v), $tog('col', $v)];
+    foreach ($fat as $ak => $av) foreach ($av as $v) $chips[] = [$v, $tog($ak, $v)];
     if ($pr) $chips[] = [$prs[$pr], $lnk(['pr' => null])];
     if ($fo) $chips[] = [$fo . '% and above', $lnk(['off' => null])];
     if ($fn) $chips[] = [['7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days'][$fn] ?? '', $lnk(['nw' => null])];
     if ($max) $chips[] = ['Under ' . money($max), $lnk(['max' => null])];
-    $reset = $lnk(['fc' => null, 'b' => null, 'sz' => null, 'col' => null, 'pr' => null, 'off' => null, 'nw' => null, 'max' => null]);
+    $reset = $lnk(['fc' => null, 'b' => null, 'sz' => null, 'col' => null, 'mat' => null, 'occ' => null, 'pat' => null, 'cur' => null, 'pr' => null, 'off' => null, 'nw' => null, 'max' => null]);
     $nsel = count($chips);
     $cb = fn(string $href, string $label, bool $on, int $n, string $extra = '') => '<a href="' . e($href) . '" class="' . ($on ? 'on' : '') . '" rel="nofollow">' . $extra . '<span>' . e($label) . '</span><small>' . number_format($n) . '</small></a>';
     $rd = fn(string $href, string $label, bool $on, int $n) => '<a href="' . e($href) . '" class="rd' . ($on ? ' on' : '') . '" rel="nofollow"><span>' . e($label) . '</span><small>' . number_format($n) . '</small></a>';
     $sec = fn(string $t, string $body, int $sel = 0, bool $open = false) => $body === '' ? '' : '<details' . ($open || $sel ? ' open' : '') . '><summary>' . e($t) . ($sel ? ' <b>' . $sel . '</b>' : '') . '</summary><div>' . $body . '</div></details>';
-    if ($page === 'brand') $h1 = 'Buy ' . $title . ' Online'; elseif ($page === 'c') $h1 = 'Buy ' . $title . ' Online'; else $h1 = $title;
+    /* Nykaa-style filter popup: a row that opens a panel of checkboxes with counts, Cancel / Reset / Apply */
+    $pop = function (string $k, string $t, array $opts, array $sel, bool $multi = true, string $cls = '') use ($state, $active, $lnk) {
+        if (!$opts && !$sel) return '';
+        $h = '<div class="nkf-s' . ($sel ? ' has' : '') . '"><button type="button" class="nkf-r" aria-expanded="false">' . e($t) . ($sel ? ' <b>' . count($sel) . '</b>' : '') . '</button>';
+        $h .= '<form class="nkf-pop ' . $cls . '" method="get" action="' . e(url($active)) . '">';
+        foreach ($state as $sk => $sv) if ($sk !== $k) foreach ((array)$sv as $vv) $h .= '<input type="hidden" name="' . e($sk) . (is_array($sv) ? '[]' : '') . '" value="' . e((string)$vv) . '">';
+        if (count($opts) > 12) $h .= '<input class="nkf-q" type="search" placeholder="Search ' . e($t) . '" autocomplete="off">';
+        $h .= '<div class="nkf-o">';
+        foreach ($opts as [$v, $l, $n, $x]) $h .= '<label' . ($n ? '' : ' class="z"') . '><input type="' . ($multi ? 'checkbox' : 'radio') . '" name="' . e($k) . ($multi ? '[]' : '') . '" value="' . e((string)$v) . '"' . (in_array((string)$v, $sel, true) ? ' checked' : '') . '>' . $x . '<span>' . e($l) . '</span><small>' . number_format($n) . '</small></label>';
+        $h .= '</div><div class="nkf-a"><button type="button" class="nkf-c">Cancel</button><a href="' . e($lnk([$k => null])) . '" rel="nofollow">Reset</a><button type="submit" class="nkf-ap">Apply</button></div></form></div>';
+        return $h;
+    };
+    $O = fn(array $f, callable $lab, ?callable $x = null) => array_map(fn($k, $n) => [(string)$k, $lab((string)$k), $n, $x ? $x((string)$k) : ''], array_keys($f), $f);
+    if ($page === 'all') $h1 = 'Buy ' . (in_array($dk, ['women', 'men'], true) ? $title . "'s" : $title) . ' Collection Online'; elseif ($page === 'brand') $h1 = 'Buy ' . $title . ' Online'; elseif ($page === 'c') $h1 = 'Buy ' . $title . ' Online'; else $h1 = $title;
     page_head($title, $sub, '', $active);
     ?>
 <div class="wrap lxl nkl">
+  <?= nk_page_banner($active, $title, $sub, $base) ?>
   <nav class="lxl-crumbs"><a href="<?= url(ll_lux() ? 'luxe' : '') ?>"><?= ll_lux() ? 'Luxe Home' : 'Home' ?></a><?php if ($page === 'brand'): ?><?= icon('chev', 12) ?><a href="<?= url('brands') ?>">Brands</a><?php endif; ?><?= icon('chev', 12) ?><span><?= e($title) ?></span></nav>
   <div class="lxl-top"><h1><?= e($h1) ?> <small>· <?= number_format(count($list)) ?> item<?= count($list) === 1 ? '' : 's' ?></small></h1><?php if ($sub !== '' && $page !== 'search'): ?><p class="nkl-sub"><?= e($sub) ?></p><?php endif; ?></div>
   <div class="lxl-body">
     <aside class="lxl-f" id="nkf">
       <div class="lxl-fh"><b>Filters<?= $nsel ? ' <i>' . $nsel . '</i>' : '' ?></b><a href="<?= e($reset) ?>" rel="nofollow">Reset</a><button type="button" class="nkf-x" aria-label="Close filters" onclick="document.body.classList.remove('nkf-on')"><?= icon('close', 20) ?></button></div>
       <?php
-      $b = ''; foreach ($f_cat as $k => $n) $b .= $cb($tog('fc', $k), $catn[$k] ?? $k, in_array($k, $fc, true), $n); echo count($f_cat) > 1 || $fc ? $sec('Category', $b, count($fc), true) : '';
-      $b = ''; foreach (array_slice($f_b, 0, 40, true) as $k => $n) $b .= $cb($tog('b', $k), ll_brands()[$k]['name'] ?? $k, in_array($k, $fb, true), $n); echo $sec('Brand', $b ? '<input class="nkf-q" type="search" placeholder="Search brand" oninput="var q=this.value.toLowerCase();this.parentNode.querySelectorAll(\'a\').forEach(function(a){a.hidden=a.textContent.toLowerCase().indexOf(q)<0})">' . $b : '', count($fb), !ll_lux() && count($f_b) > 1);
-      $b = ''; foreach ($f_sz as $k => $n) $b .= '<a href="' . e($tog('sz', (string)$k)) . '" class="sz' . (in_array((string)$k, $fs, true) ? ' on' : '') . '" rel="nofollow">' . e((string)$k) . '</a>'; echo $sec('Size', $b ? '<div class="nkf-sz">' . $b . '</div>' : '', count($fs));
-      $b = ''; foreach ($prs as $k => $l) if (!empty($f_pr[$k]) || $pr === $k) $b .= $rd($pr === $k ? $lnk(['pr' => null]) : $lnk(['pr' => $k]), $l, $pr === $k, $f_pr[$k] ?? 0); echo $sec('Price', $b, $pr ? 1 : 0);
-      $b = ''; foreach ([10, 20, 30, 40, 50] as $m) if (!empty($f_off[$m]) || $fo === $m) $b .= $rd($fo === $m ? $lnk(['off' => null]) : $lnk(['off' => $m]), $m . '% and above', $fo === $m, $f_off[$m] ?? 0); echo $sec('Discount', $b, $fo ? 1 : 0);
-      $b = ''; foreach ([7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days'] as $d => $l) if (!empty($f_nw[$d]) || $fn === $d) $b .= $rd($fn === $d ? $lnk(['nw' => null]) : $lnk(['nw' => $d]), $l, $fn === $d, $f_nw[$d] ?? 0); echo $sec('Launched In', $b, $fn ? 1 : 0);
-      $b = ''; foreach ($f_col as $k => $n) $b .= $cb($tog('col', $k), ucfirst($k), in_array($k, $fcol, true), $n, '<i class="sw" style="background:' . LL_COLORS[$k] . '"></i>'); echo $sec('Color', $b, count($fcol));
+      if (count($f_cat) > 1 || $fc) echo $pop('fc', 'Category', $O($f_cat, fn($k) => $catn[$k] ?? $k), $fc);
+      if (!ll_lux() || count($f_b) > 1) echo $pop('b', 'Brand', $O($f_b, fn($k) => ll_brands()[$k]['name'] ?? $k), $fb);
+      echo $pop('sz', 'Size', $O($f_sz, fn($k) => $k), $fs, true, 'cols3');
+      $po = []; foreach ($prs as $k => $l) if (!empty($f_pr[$k]) || $pr === $k) $po[] = [$k, $l, $f_pr[$k] ?? 0, '']; echo $pop('pr', 'Price', $po, $pr ? [$pr] : [], false);
+      $po = []; foreach ([10, 20, 30, 40, 50] as $m) if (!empty($f_off[$m]) || $fo === $m) $po[] = [(string)$m, $m . '% and above', $f_off[$m] ?? 0, '']; echo $pop('off', 'Discount', $po, $fo ? [(string)$fo] : [], false);
+      echo $pop('cur', 'Curations', $O($f_at['cur'], fn($k) => $k), $fat['cur']);
+      $po = []; foreach ([7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days'] as $d => $l) if (!empty($f_nw[$d]) || $fn === $d) $po[] = [(string)$d, $l, $f_nw[$d] ?? 0, '']; echo $pop('nw', 'Launched In', $po, $fn ? [(string)$fn] : [], false);
+      echo $pop('col', 'Color', $O($f_col, fn($k) => ucfirst($k), fn($k) => '<i class="sw" style="background:' . LL_COLORS[$k] . '"></i>'), $fcol);
+      echo $pop('mat', 'Material', $O($f_at['mat'], fn($k) => $k), $fat['mat']);
+      echo $pop('occ', 'Occasion', $O($f_at['occ'], fn($k) => $k), $fat['occ']);
+      echo $pop('pat', 'Pattern', $O($f_at['pat'], fn($k) => $k), $fat['pat']);
       ?>
     </aside>
     <div class="lxl-main">
@@ -588,8 +649,8 @@ case 'p':
       <h1><?= e($p['name']) ?></h1>
       <?php if ($rn): ?><a class="rate-l" href="#reviews"><span class="stars"><?= str_repeat('★', (int)round($ravg)) ?><i><?= str_repeat('★', 5 - (int)round($ravg)) ?></i></span><b><?= $ravg ?></b><span>(<?= $rn ?> review<?= $rn > 1 ? 's' : '' ?>)</span></a><?php endif; ?>
       <?php if ($p['short'] !== ''): ?><p class="info-short"><?= e($p['short']) ?></p><?php endif; ?>
-      <div class="price big"><b><?= money($p['price']) ?></b><?php if ($off): ?><s><?= money($p['old_price']) ?></s><em><?= $off ?>% off</em><?php endif; ?></div>
-      <p class="tax">Inclusive of all taxes. <?= $p['size'] !== '' ? 'Size: ' . e($p['size']) . '.' : '' ?></p>
+      <div class="price big nk-pp"><b><?= money($p['price']) ?></b><?php if ($off): ?><em class="pg"><?= $off ?>% Off</em><?php endif; ?></div>
+      <p class="tax"><?php if ($off): ?>MRP <s><?= money($p['old_price']) ?></s> · <?php endif; ?>Inclusive of all taxes<?= $p['size'] !== '' ? ' · Size: ' . e($p['size']) : '' ?></p>
       <?php if ($shades): ?>
       <div class="opt"><span><?= in_array($p['cat_slug'], ['lips', 'skincare', 'makeup', 'fragrance', 'nails', 'body'], true) ? 'Shade' : 'Colour' ?>: <b id="shadeName"><?= e($shades[0]) ?></b></span>
         <div class="shades"><?php foreach ($shades as $i => $s): ?><button type="button" class="<?= $i === 0 ? 'on' : '' ?>" data-shade="<?= e($s) ?>"<?= isset($shadeImg[$s]) ? ' data-img="' . e($shadeImg[$s]) . '"' : '' ?>><?= e($s) ?></button><?php endforeach; ?></div>
@@ -608,27 +669,40 @@ case 'p':
         <button class="btn block" disabled>Sold out</button>
         <a class="btn ghost block" href="<?= e($wa) ?>" target="_blank" rel="noopener">Ask when it is back</a>
       <?php else: ?>
-      <div class="buy">
-        <button class="btn ghost" data-add-pdp><?= icon('bag', 19) ?>Add to bag</button>
-        <button class="btn" data-buy-now>Buy now</button>
+      <div class="buy nk-buy">
+        <button class="btn ghost" data-wish="<?= (int)$p['id'] ?>"><?= icon('heart', 19) ?><span>Add to Wishlist</span></button>
+        <button class="btn" data-add-pdp><?= icon('bag', 19) ?>Add to Bag</button>
       </div>
-      <a class="btn wa-btn block" href="<?= e($wa) ?>" target="_blank" rel="noopener"><?= icon('wa', 20) ?>Order on WhatsApp</a>
+      <div class="nk-buy2"><button class="btn ghost block" data-buy-now><?= icon('bolt', 18) ?>Buy now</button></div>
       <?php endif; ?>
-      <button class="wish-line" data-wish="<?= (int)$p['id'] ?>"><?= icon('heart', 19) ?><span>Add to wishlist</span></button>
+      <?php if ($out): ?><button class="wish-line" data-wish="<?= (int)$p['id'] ?>"><?= icon('heart', 19) ?><span>Add to wishlist</span></button><?php endif; ?>
       <div class="nk-dl"><b><?= icon('pin', 18) ?>Select Delivery Location</b>
         <div class="nk-dl-o"><button type="button" class="on" data-dl="in">Inside Dhaka</button><button type="button" data-dl="out">Outside Dhaka</button></div>
         <p data-dl-t="in"><?= money(S('delivery_in')) ?> delivery charge · usually 1 to 2 days</p><p data-dl-t="out" hidden><?= money(S('delivery_out')) ?> delivery charge · usually 2 to 4 days</p>
       </div>
-      <ul class="mini-perks">
-        <li><?= icon('cash', 20) ?>Cash on delivery</li>
-        <li><?= icon('truck', 20) ?>Dhaka <?= money(S('delivery_in')) ?>, outside <?= money(S('delivery_out')) ?></li>
-        <li><?= icon('shield', 20) ?>100% original</li>
+      <?php $cps = array_values(array_filter(ll_coupons(), fn($c) => empty($c['hidden']))); if ($cps): ?>
+      <div class="nk-cps"><h3>Coupons <small>· <?= count($cps) ?> available</small></h3><div class="nk-cps-r"><?php foreach ($cps as $c): $co = ll_coupon_off($c, (int)$p['price']); ?>
+        <div class="nk-cp"><div><b><?= e(ll_coupon_text($c)) ?></b><small><?= $co > 0 ? 'Get this for ' . money((int)$p['price'] - $co) : e($c['note'] ?? 'Use at checkout') ?></small></div><div class="nk-cp-c"><code><?= e(strtoupper($c['code'])) ?></code><button type="button" data-copy="<?= e(strtoupper($c['code'])) ?>">Copy Code</button></div></div>
+      <?php endforeach; ?></div></div>
+      <?php endif; ?>
+      <ul class="nk-perks">
+        <li><?= icon('cash', 26) ?><span>Cash on delivery available</span></li>
+        <li><?= icon('return', 26) ?><span>Easy exchange if wrong or damaged</span></li>
+        <li><?= icon('truck', 26) ?><span>Usually ships in 1 to 2 days</span></li>
+        <li><?= icon('shield', 26) ?><span>100% original products</span></li>
       </ul>
-      <div class="tabs">
-        <details open><summary>Description</summary><div><?= nl2br(e($p['description'])) ?></div></details>
-        <?php if ($p['how_to'] !== ''): ?><details><summary>How to use</summary><div><?= nl2br(e($p['how_to'])) ?></div></details><?php endif; ?>
-        <details><summary>Delivery &amp; exchange</summary><div>Inside Dhaka: <?= money(S('delivery_in')) ?>, 1 to 2 days. Outside Dhaka: <?= money(S('delivery_out')) ?>, 2 to 4 days.<?= (int)S('free_over') > 0 ? ' Free delivery on orders over ' . money(S('free_over')) . '.' : '' ?> Pay cash when you receive. If the product is damaged or wrong, tell the delivery person or call us the same day and we will replace it.</div></details>
+      <h2 class="nk-pi-h">Product Information</h2>
+      <div class="tabs nk-pi">
+        <details open><summary><?= icon('tag', 20) ?><span><b>Product details</b><small>Material, fit, colours and sizes</small></span></summary><div><?= nl2br(e($p['description'])) ?><?php if ($shades || $sizes): ?><ul class="nk-spec"><?php if ($shades): ?><li><span>Colours</span><b><?= e(implode(', ', $shades)) ?></b></li><?php endif; ?><?php if ($sizes): ?><li><span>Sizes</span><b><?= e(implode(', ', $sizes)) ?></b></li><?php endif; ?><li><span>Category</span><b><?= e($p['cat_name']) ?></b></li><li><span>Product code</span><b>LL-<?= (int)$p['id'] ?></b></li></ul><?php endif; ?></div></details>
+        <details><summary><?= icon('spark', 20) ?><span><b>Know your product</b><small><?= $p['how_to'] !== '' ? 'How to use and care' : 'Description' ?></small></span></summary><div><?= nl2br(e($p['how_to'] !== '' ? $p['how_to'] : ($p['short'] ?: $p['description']))) ?></div></details>
+        <details><summary><?= icon('user', 20) ?><span><b>Vendor details</b><small>Brand and seller</small></span></summary><div><ul class="nk-spec"><li><span>Brand</span><b><?= e($p['brand'] ?: S('shop_name')) ?></b></li><li><span>Sold by</span><b><?= e(S('shop_name')) ?></b></li><li><span>Ships from</span><b><?= e(S('address') ?: 'Bangladesh') ?></b></li></ul></div></details>
+        <details><summary><?= icon('return', 20) ?><span><b>Return and exchange policy</b><small>Delivery time, charges and exchange</small></span></summary><div>Inside Dhaka: <?= money(S('delivery_in')) ?>, 1 to 2 days. Outside Dhaka: <?= money(S('delivery_out')) ?>, 2 to 4 days.<?= (int)S('free_over') > 0 ? ' Free delivery on orders over ' . money(S('free_over')) . '.' : '' ?> Pay cash when you receive. If the product is damaged or wrong, tell the delivery person or call us the same day and we will replace it.</div></details>
       </div>
+      <?php if ($p['brand'] !== ''): $bi = brand_by_name($p['brand']); $bst = ll_brand_stats()[$bsl] ?? null; ?>
+      <div class="nk-about"><div class="nk-about-h"><div><h3>About <?= e($p['brand']) ?></h3><p><?= e($bi['line'] ?: 'Shop the latest styles') ?>. <?= ['bd' => 'A Bangladeshi brand', 'intl' => 'An international brand', 'luxe' => 'A luxury brand', 'house' => 'Our own label'][$bi['origin']] ?? '' ?> at <?= e(S('shop_name')) ?>.</p></div><?= brand_mark_txt($p['brand'], 'nk-about-m') ?></div>
+        <?php if ($bst): ?><ul><li><b><?= $bst['n'] ?></b><small>Products</small></li><li><b><?= $bst['off'] ?>%</b><small>Best offer</small></li><?php if ($rn): ?><li><b><?= $ravg ?></b><small>Rating</small></li><?php endif; ?><li><a href="<?= url('brand/' . $bsl) ?>">View all <?= icon('chev', 12) ?></a></li></ul><?php endif; ?>
+      </div>
+      <?php endif; ?>
     </div>
   </div>
   <section class="sec reviews" id="reviews">
@@ -652,6 +726,12 @@ case 'p':
       </form>
     </div>
   </section>
+  <?php $sim = q('p.category_id=? AND p.id<>? AND ABS(p.price - ?) <= ?', [$p['category_id'], $p['id'], $p['price'], max(500, (int)($p['price'] * .6))], 'ABS(p.price - ' . (int)$p['price'] . ')', 8); if ($sim): ?>
+  <section class="sec" id="similar"><?= section_head('Similar Products') ?><?= product_grid($sim, 'grid rail') ?></section>
+  <?php endif; ?>
+  <?php $cav = array_values(array_filter(categories(), fn($c) => $c['slug'] !== $p['cat_slug'] && in_array($c['slug'], LL_DEPTS[nk_cur_dept('c/' . $p['cat_slug'])][2] ?? [], true))); if ($cav): ?>
+  <section class="sec nk-cav"><?= section_head('Customers Also Viewed') ?><div class="nk-cav-g"><?php foreach (array_slice($cav, 0, 4) as $c): $ci = nk_cat_imgs($c['slug'], 3); $cb = array_column(array_slice(nk_cat_brands([$c['slug']], 3), 0, 3), 0); ?><a href="<?= url('c/' . $c['slug']) ?>"><span><?php foreach ($ci as $k => $im): ?><?= nk_img($im, '', 200, 250) ?><?php endforeach; ?></span><b><?= e($c['name']) ?></b><small><?= e(implode(', ', $cb)) ?></small></a><?php endforeach; ?></div></section>
+  <?php endif; ?>
   <?php $mb = $p['brand'] !== '' ? q('p.brand=? AND p.id<>?', [$p['brand'], $p['id']], 'p.sold DESC', 8) : []; if ($mb): ?>
   <section class="sec"><?= section_head('More from ' . $p['brand'], '', 'brand/' . $bsl) ?><?= product_grid($mb, 'grid rail') ?></section>
   <?php endif; ?>
@@ -732,8 +812,10 @@ case 'checkout':
       <h2>Your order</h2>
       <div class="co-items" id="coItems"><p class="loading">Loading...</p></div>
       <div class="row"><span>Subtotal</span><b data-sub></b></div>
+      <div class="row" data-disc-row hidden><span>Coupon <small data-disc-code></small></span><b data-disc></b></div>
       <div class="row"><span>Delivery</span><b data-del></b></div>
       <div class="row total"><span>Total</span><b data-total></b></div>
+      <?php if (ll_coupons()): ?><div class="co-cp"><input id="cpIn" placeholder="Coupon code" autocomplete="off" maxlength="30"><button type="button" class="btn ghost" id="cpBtn">Apply</button><p id="cpMsg" hidden></p></div><?php endif; ?>
     </aside>
   </div>
 </div>
@@ -759,13 +841,15 @@ case 'order':
     <?php foreach ($items as $it): ?>
     <div class="co-it"><img src="<?= e(img_small($it['img'] ?? '')) ?>" alt="" width="56" height="56"><div><b><?= e($it['name']) ?></b><small><?= $it['shade'] ? e($it['shade']) . ' · ' : '' ?>Qty <?= (int)$it['qty'] ?></small></div><span><?= money($it['qty'] * $it['price']) ?></span></div>
     <?php endforeach; ?>
-    <div class="row"><span>Subtotal</span><b><?= money($o['subtotal']) ?></b></div>
+    <?php $isum = array_sum(array_map(fn($i) => (int)$i['qty'] * (int)$i['price'], $items)); $cpo = max(0, $isum - (int)$o['subtotal']); preg_match('~Coupon (\S+) -~', (string)$o['note'], $cpm); ?>
+    <div class="row"><span>Subtotal</span><b><?= money($cpo ? $isum : $o['subtotal']) ?></b></div>
+    <?php if ($cpo): ?><div class="row"><span>Coupon<?= !empty($cpm[1]) ? ' ' . e($cpm[1]) : '' ?></span><b>−<?= money($cpo) ?></b></div><?php endif; ?>
     <div class="row"><span>Delivery</span><b><?= $o['delivery'] ? money($o['delivery']) : 'Free' ?></b></div>
-    <div class="row total"><span>Total (cash on delivery)</span><b><?= money($o['total']) ?></b></div>
+    <div class="row total"><span>Total<?= ($o['payment'] ?? 'cod') === 'cod' ? ' (cash on delivery)' : ' (' . e(ucfirst((string)$o['payment'])) . ')' ?></span><b><?= money($o['total']) ?></b></div>
     <p class="addr"><?= icon('pin', 17) ?><?= e($o['address']) ?></p>
   </div>
   <div class="thanks-act">
-    <a class="btn wa-btn" href="<?= e(wa_link($msg)) ?>" target="_blank" rel="noopener"><?= icon('wa', 20) ?>Send order on WhatsApp</a>
+    <a class="btn" href="<?= url('track') ?>"><?= icon('truck', 20) ?>Track this order</a>
     <a class="btn ghost" href="<?= url('shop') ?>">Continue shopping</a>
   </div>
 </div>
@@ -856,6 +940,36 @@ case 'about':
     page_foot();
     break;
 
+case 'sell':
+    page_head('Sell on ' . S('shop_name'), 'Bring your brand to shoppers all over Bangladesh and abroad. Apply in two minutes.', '', '');
+    ?>
+<div class="sell">
+  <section class="sell-hero"><div class="wrap"><div><small>Partner with us</small><h1>Sell on <?= e(S('shop_name')) ?></h1><p>Bring your brand to thousands of shoppers who come to us for fashion, beauty and home. We handle the website, payment and delivery. You focus on great products.</p><a class="btn" href="#apply">Apply now</a></div>
+    <ul><li><b><?= number_format(count(ll_brands())) ?>+</b><small>Brands</small></li><li><b>64</b><small>Districts we deliver to</small></li><li><b>0 ৳</b><small>To join</small></li></ul></div></section>
+  <div class="wrap">
+    <section class="sell-why"><h2>Why sell with us</h2><div>
+      <?php foreach ([['user', 'Reach more buyers', 'Your products sit next to the brands shoppers already love, on phone and computer.'], ['truck', 'We deliver', 'Pickup from your place and cash-on-delivery to all 64 districts.'], ['cash', 'Paid on time', 'Your money every week, with a clear statement for every order.'], ['spark', 'Grow with data', 'See what sells, join our sale events and get featured in banners.']] as [$i, $t, $d]): ?>
+      <div><span><?= icon($i, 26) ?></span><b><?= $t ?></b><p><?= $d ?></p></div>
+      <?php endforeach; ?></div></section>
+    <section class="sell-steps"><h2>How it works</h2><ol><li><b>Apply</b><small>Fill the short form below.</small></li><li><b>Talk to us</b><small>Our team calls you within 2 working days.</small></li><li><b>List products</b><small>Send photos and prices, or upload a sheet. We set up your brand page.</small></li><li><b>Start selling</b><small>Orders come in, we deliver, you get paid.</small></li></ol></section>
+    <section class="sell-form" id="apply"><h2>Apply to sell</h2><p>Everything here stays private. We only use it to contact you.</p>
+      <form id="sellF" novalidate>
+        <div class="r2"><label>Brand or shop name *<input name="brand" required maxlength="80"></label><label>Your name *<input name="name" required maxlength="80"></label></div>
+        <div class="r2"><label>Phone or WhatsApp *<input name="phone" type="tel" required maxlength="20" placeholder="01XXXXXXXXX"></label><label>Email<input name="email" type="email" maxlength="120"></label></div>
+        <div class="r2"><label>City<input name="city" maxlength="60" placeholder="Dhaka"></label><label>How many products?<select name="items"><option>1 to 20</option><option>21 to 100</option><option>101 to 500</option><option>500+</option></select></label></div>
+        <fieldset><legend>What do you sell?</legend><?php foreach (['Women', 'Men', 'Kids', 'Footwear', 'Bags', 'Jewellery', 'Watches', 'Beauty', 'Home', 'Luxury'] as $c): ?><label class="ck"><input type="checkbox" name="cats" value="<?= $c ?>"><?= $c ?></label><?php endforeach; ?></fieldset>
+        <label>Facebook page or website<input name="link" maxlength="300" placeholder="https://"></label>
+        <label>Anything else?<textarea name="msg" rows="3" maxlength="1000"></textarea></label>
+        <input name="web" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+        <p class="sell-msg" id="sellMsg" hidden></p>
+        <button class="btn" type="submit">Send application</button>
+      </form></section>
+  </div>
+</div>
+    <?php
+    page_foot();
+    break;
+
 case 'contact':
     page_head('Contact', '', '', '');
     ?>
@@ -865,6 +979,7 @@ case 'contact':
     <?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 26) ?><b>Call</b><span><?= e(S('phone')) ?></span></a><?php endif; ?>
     <a href="<?= e(wa_link('Hi ' . S('shop_name'))) ?>" target="_blank" rel="noopener" class="wa"><?= icon('wa', 26) ?><b>WhatsApp</b><span>Chat with us</span></a>
     <?php if (S('facebook') !== ''): ?><a href="<?= e(S('facebook')) ?>" target="_blank" rel="noopener"><?= icon('fb', 26) ?><b>Facebook</b><span>Message our page</span></a><?php endif; ?>
+    <?php foreach (['instagram' => ['ig', 'Instagram', 'Follow us'], 'tiktok' => ['tt', 'TikTok', 'Watch our videos'], 'youtube' => ['yt', 'YouTube', 'Subscribe']] as $sk => [$si, $sn, $ss]): if (S($sk) !== ''): ?><a href="<?= e(S($sk)) ?>" target="_blank" rel="noopener"><?= icon($si, 26) ?><b><?= $sn ?></b><span><?= $ss ?></span></a><?php endif; endforeach; ?>
     <?php if (S('email') !== ''): ?><a href="mailto:<?= e(S('email')) ?>"><?= icon('mail', 26) ?><b>Email</b><span><?= e(S('email')) ?></span></a><?php endif; ?>
     <div><?= icon('pin', 26) ?><b>Address</b><span><?= e(S('address')) ?></span></div>
   </div>

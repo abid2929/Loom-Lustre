@@ -123,7 +123,7 @@ function site_header(): void {
     <?= brand_mark() ?>
     <nav class="nk-nav only-d" aria-label="Departments">
       <a href="<?= url(ll_lux() ? 'luxe' : '') ?>" class="nk-home<?= $a === 'home' || $a === 'luxe' ? ' on' : '' ?>">Home</a>
-      <?php if (ll_lux()): foreach (array_slice(categories(), 0, 5) as $c): ?><a href="<?= url('c/' . $c['slug']) ?>" class="<?= $a === 'c/' . $c['slug'] ? 'on' : '' ?>"><?= e(preg_replace('~^(Designer|Fine|Luxury|Evening) | Couture$~', '', $c['name'])) ?></a><?php endforeach; else: ?><?php $cd = nk_cur_dept($a); foreach (nk_depts() as $k => $d): if ($a === 'luxe' && $k === 'beauty') continue; ?><a href="<?= url('d/' . $k) ?>" class="nk-dd-a<?= $cd === $k && $a !== 'home' ? ' on' : '' ?>"><?= e($k === 'home' ? 'Home Decor' : $d[0]) ?></a><div class="nk-dd-m"><p><a href="<?= url('d/' . $k) ?>"><b><?= e($d[0]) ?></b></a><small><?= e($d[1]) ?></small></p><ul><?= nk_dept_items($k) ?></ul></div><?php endforeach; ?><?php endif; ?>
+      <?php if (ll_lux()): foreach (array_slice(categories(), 0, 5) as $c): ?><a href="<?= url('c/' . $c['slug']) ?>" class="<?= $a === 'c/' . $c['slug'] ? 'on' : '' ?>"><?= e(preg_replace('~^(Designer|Fine|Luxury|Evening) | Couture$~', '', $c['name'])) ?></a><?php endforeach; else: ?><?php $cd = nk_cur_dept($a); foreach (nk_depts() as $k => $d): if ($a === 'luxe' && $k === 'beauty') continue; ?><a href="<?= url('all/' . $k) ?>" class="nk-dd-a<?= $cd === $k && $a !== 'home' ? ' on' : '' ?>"><?= e($k === 'home' ? 'Home Decor' : $d[0]) ?></a><div class="nk-dd-m"><p><a href="<?= url('d/' . $k) ?>"><b><?= e($d[0]) ?></b></a><small><?= e($d[1]) ?></small></p><ul><?= nk_dept_items($k) ?></ul><?= nk_mm_brands('Top Brands', nk_cat_brands(LL_DEPTS[$k][2], 6), fn($b) => url('brand/' . $b)) ?></div><?php endforeach; ?><?php endif; ?>
 <?php if (!ll_lux()): ?>
       <div class="nk-more"><a href="<?= url('categories') ?>">More<span class="vh"> categories</span> <?= icon('chev', 13) ?></a><div class="nk-more-m">
         <?php foreach (nk_discover() as [$t, $lk, $im]): ?><a href="<?= url($lk) ?>"><?= nk_img($im, '', 300, 400) ?><b><?= e($t) ?></b></a><?php endforeach; ?>
@@ -163,7 +163,7 @@ function site_header(): void {
       <div class="dr-disc">
         <?php foreach (ll_lux() ? [['Couture Edit', 'c/lx-gowns', 'assets/img/p/lx-gw-lilac-ball.webp'], ['Bridal Luxe', 'c/lx-bridal', 'assets/img/p/lx-br-maroon-velvet.webp'], ['Red Carpet', 'c/lx-heels', 'assets/img/p/lx-hl-violet.webp']] : nk_discover() as [$t, $lk, $im]): ?><a href="<?= url($lk) ?>"><img src="<?= e(img_small($im)) ?>" alt="" width="200" height="270" loading="lazy"><b><?= e($t) ?></b></a><?php endforeach; ?>
       </div>
-      <nav class="dr-links"><a href="<?= url('login') ?>">Login / My Orders</a><a href="<?= url('brands') ?>">All Brands</a><a href="<?= url('sale') ?>">Sale</a><a href="<?= url('new') ?>">New In</a><a href="<?= url('track') ?>">Track order</a><a href="<?= url('wishlist') ?>">Wishlist</a><a href="<?= e(wa_link('Hi ' . S('shop_name') . ', I need help.')) ?>" target="_blank" rel="noopener">WhatsApp us</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a></nav>
+      <nav class="dr-links"><a href="<?= url('login') ?>">Login / My Orders</a><a href="<?= url('brands') ?>">All Brands</a><a href="<?= url('sale') ?>">Sale</a><a href="<?= url('new') ?>">New In</a><a href="<?= url('track') ?>">Track order</a><a href="<?= url('wishlist') ?>">Wishlist</a><a href="<?= e(wa_link('Hi ' . S('shop_name') . ', I need help.')) ?>" target="_blank" rel="noopener">WhatsApp us</a><a href="<?= url('sell') ?>">Sell with us</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a></nav>
     </div>
   </aside>
 </div>
@@ -184,6 +184,7 @@ function page_foot(): void {
     <div><?= icon('return', 28) ?><b>Easy Exchange</b><span>If anything is wrong</span></div>
   </div>
 </section>
+<div class="ftr-help"><div class="wrap"><div><b>For any help, you may call or WhatsApp us</b><small>Every day, 10 am to 10 pm (Bangladesh time) · Cash on delivery all over Bangladesh</small></div><div><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 16) ?><?= e(S('phone')) ?></a><?php endif; ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><a href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">৳ BDT</button><button type="button" data-cur="usd">$ USD</button></span></div></div></div>
 <footer class="ftr">
   <div class="wrap ftr-in">
     <div class="ftr-brand">
@@ -193,7 +194,7 @@ function page_foot(): void {
     </div>
     <div><h4>Shop</h4><?php foreach (nk_depts() as $k => $d): ?><a href="<?= url('d/' . $k) ?>"><?= e($d[0]) ?></a><?php endforeach; ?><a href="<?= url('luxe') ?>">Luxe</a><a href="<?= url(ll_lux() ? 'luxe-categories' : 'categories') ?>">All categories</a><a href="<?= url('sale') ?>">Sale</a><a href="<?= url('brands') ?>">All brands</a></div>
     <div><h4>Top categories</h4><?php $dn = array_map('strtolower', array_column(nk_depts(), 0)); foreach (array_slice(array_values(array_filter($cats, fn($c) => !in_array(strtolower($c['name']), $dn, true))), 0, 8) as $c): ?><a href="<?= url('c/' . $c['slug']) ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div>
-    <div><h4>Help</h4><a href="<?= url('track') ?>">Track order</a><a href="<?= url('about') ?>#delivery">Delivery &amp; payment</a><a href="<?= url('about') ?>#exchange">Exchange policy</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a></div>
+    <div><h4>Help</h4><a href="<?= url('track') ?>">Track order</a><a href="<?= url('about') ?>#delivery">Delivery &amp; payment</a><a href="<?= url('about') ?>#exchange">Exchange policy</a><a href="<?= url('sell') ?>">Sell with us</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a></div>
     <div><h4>Contact</h4>
       <?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 17) ?><?= e(S('phone')) ?></a><?php endif; ?>
       <a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 17) ?>WhatsApp us</a>
@@ -231,8 +232,9 @@ function page_foot(): void {
   <footer data-bag-f hidden><div class="row"><span>Subtotal</span><b data-bag-sub></b></div><small>Delivery charge is added at checkout. Cash on delivery available.</small><a class="btn block" href="<?= url('checkout') ?>">Proceed to Checkout</a><a class="link" href="<?= url('cart') ?>">View full bag</a></footer>
 </aside></div>
 <button type="button" class="totop" id="totop" aria-label="Back to top" hidden onclick="scrollTo({top:0,behavior:'smooth'})"><?= icon('chev', 20) ?></button>
-<script>window.LL={base:<?= json_encode(base_url()) ?>,cur:<?= json_encode(S('currency'), JSON_UNESCAPED_UNICODE) ?>,demo:<?= defined('LL_DEMO') ? 'true' : 'false' ?>,wa:<?= json_encode(wa_link('')) ?>};</script>
+<script>window.LL={base:<?= json_encode(base_url()) ?>,cur:<?= json_encode(S('currency'), JSON_UNESCAPED_UNICODE) ?>,demo:<?= defined('LL_DEMO') ? 'true' : 'false' ?>,wa:<?= json_encode(wa_link('')) ?>,usd:<?= json_encode((float)(S('usd_rate') ?: 122)) ?>};</script>
 <script src="<?= url('assets/js/site.js') ?>?v=<?= @filemtime(LL_ROOT . '/assets/js/site.js') ?: 1 ?>" defer></script>
+<script>if ('serviceWorker' in navigator && window.isSecureContext) addEventListener('load', function () { navigator.serviceWorker.register('<?= url('sw.js') ?>', { scope: '<?= url('') ?>' }).catch(function () {}); });</script>
 </body>
 </html>
 <?php
@@ -268,6 +270,7 @@ function product_card(array $p, bool $lazy = true): string {
     elseif (!empty($p['is_new'])) $tags .= '<span class="badge new">New</span>';
     if ($tags) $h .= '<div class="badges">' . $tags . '</div>';
     if ($out) $h .= '<span class="soldout">Sold out</span>';
+    $h .= '<a class="simb" href="' . $url . '#similar" aria-label="Similar to ' . e($p['name']) . '">' . icon('grid', 14) . 'Similar</a>';
     $h .= '<button class="wish" data-wish="' . (int)$p['id'] . '" aria-label="Save ' . e($p['name']) . ' to wishlist">' . icon('heart', 19) . '</button>';
     $shades = list_csv((string)$p['shades']);
     if (!$out) $h .= $shades || list_csv((string)($p['sizes'] ?? ''))
@@ -282,7 +285,9 @@ function product_card(array $p, bool $lazy = true): string {
     elseif ($p['size'] !== '') $h .= '<p class="card-s">' . e($p['size']) . ($shades ? ' · ' . count($shades) . ' shades' : '') . '</p>';
     $h .= '<div class="price"><b>' . money($p['price']) . '</b>';
     if ($off > 0) $h .= '<s>' . money($p['old_price']) . '</s>' . '<i class="lx-off">' . $off . '% Off</i>';
-    $h .= '</div>' . $dots . '</div></article>';
+    $h .= '</div>';
+    if (!$out && ($bc = ll_best_coupon((int)$p['price']))) $h .= '<p class="getit">Get it for <b>' . money($bc[1]) . '</b></p>';
+    $h .= $dots . '</div></article>';
     return $h;
 }
 

@@ -64,12 +64,13 @@ function ll_get(string $c) {
         return $out;
     }
     if ($c === 'banners') return ll_banners();
+    if ($c === 'coupons') return ll_coupons(true);
     if ($c === 'site') {
         $sections = [];
         foreach (LL_SECTIONS as $k => $label) { $x = ['k' => $k, 'label' => $label, 'on' => (int)(S("h_{$k}_on") === '1'), 't' => S("h_{$k}_t")]; if (array_key_exists("h_{$k}_s", defaults())) $x['s'] = S("h_{$k}_s"); $sections[] = $x; }
         return [
             'store' => ['name' => S('shop_name'), 'tagline' => S('shop_sub'), 'phone' => S('phone'), 'whatsapp' => S('whatsapp'), 'email' => S('email'), 'address' => S('address'), 'facebook' => S('facebook'), 'hours' => S('hours'), 'map' => S('map')],
-            'delivery' => ['inside' => (int)S('delivery_in'), 'outside' => (int)S('delivery_out'), 'free_over' => (int)S('free_over'), 'note' => S('delivery_note') !== '' ? S('delivery_note') : 'Inside Dhaka ' . S('delivery_time_in') . ', outside Dhaka ' . S('delivery_time_out') . '.'],
+            'delivery' => ['inside' => (int)S('delivery_in'), 'outside' => (int)S('delivery_out'), 'free_over' => (int)S('free_over'), 'usd' => (float)(S('usd_rate') ?: 122), 'intl' => S('intl_note'), 'note' => S('delivery_note') !== '' ? S('delivery_note') : 'Inside Dhaka ' . S('delivery_time_in') . ', outside Dhaka ' . S('delivery_time_out') . '.'],
             'payment' => ['cod' => (int)(S('cod_on') === '1'), 'bkash' => S('bkash_on') === '1' ? S('bkash_number') : '', 'nagad' => S('nagad_on') === '1' ? S('nagad_number') : '', 'note' => S('pay_note')],
             'cms' => ['ticker' => list_csv(str_replace('•', ',', S('announce'))), 'about' => S('about'), 'deal' => ['id' => S('deal_id'), 'ends' => S('deal_ends')], 'announce' => S('announce_bar'), 'sections' => $sections],
             'seo' => ['title' => S('meta_title'), 'desc' => S('meta_desc'), 'keys' => S('meta_keywords'), 'ga' => S('ga_id'), 'gsv' => S('gsv')],
@@ -202,11 +203,20 @@ function ll_put(string $c, array $d): string {
         $pdo->exec('DELETE FROM reviews' . ($keep ? ' WHERE id NOT IN (' . implode(',', $keep) . ')' : ''));
         $pdo->commit(); return '';
     }
+    if ($c === 'coupons') {
+        $out = []; $seen = [];
+        foreach ($d as $c2) {
+            $code = strtoupper(preg_replace('~[^A-Za-z0-9_-]~', '', (string)($c2['code'] ?? ''))); if ($code === '' || isset($seen[$code])) continue; $seen[$code] = 1;
+            $ends = (string)($c2['ends'] ?? ''); if (!preg_match('~^\d{4}-\d{2}-\d{2}$~', $ends)) $ends = '';
+            $out[] = ['code' => substr($code, 0, 30), 'type' => ($c2['type'] ?? '') === 'flat' ? 'flat' : 'pct', 'value' => max(0, min(($c2['type'] ?? '') === 'flat' ? 1000000 : 90, (int)($c2['value'] ?? 0))), 'min' => max(0, (int)($c2['min'] ?? 0)), 'max' => max(0, (int)($c2['max'] ?? 0)), 'on' => empty($c2['on']) ? 0 : 1, 'hidden' => empty($c2['hidden']) ? 0 : 1, 'ends' => $ends, 'note' => ll_clean($c2['note'] ?? '', 120)];
+        }
+        set_setting('coupons', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); return '';
+    }
     if ($c === 'banners') {
         $out = [];
         foreach ($d as $b) {
             $img = (string)($b['img'] ?? ''); if (!ll_is_local($img) && !preg_match('~^https://[^\s"<>]+$~', $img)) continue;
-            $out[] = ['img' => $img, 'title' => ll_clean($b['title'] ?? '', 100), 'link' => ll_clean($b['link'] ?? '', 300), 'on' => empty($b['on']) ? 0 : 1, 'kicker' => ll_clean($b['kicker'] ?? '', 40), 'text' => ll_clean($b['text'] ?? '', 200), 'btn' => ll_clean($b['btn'] ?? '', 30), 'dark' => empty($b['dark']) ? 0 : 1];
+            $out[] = ['img' => $img, 'title' => ll_clean($b['title'] ?? '', 100), 'link' => ll_clean($b['link'] ?? '', 300), 'on' => empty($b['on']) ? 0 : 1, 'kicker' => ll_clean($b['kicker'] ?? '', 40), 'text' => ll_clean($b['text'] ?? '', 200), 'btn' => ll_clean($b['btn'] ?? '', 30), 'dark' => empty($b['dark']) ? 0 : 1, 'page' => trim(preg_replace('~[^a-z0-9/-]~', '', strtolower((string)($b['page'] ?? ''))), '/')];
         }
         set_setting('banners', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); return '';
     }
@@ -217,6 +227,8 @@ function ll_put(string $c, array $d): string {
         if (isset($set['shop_name']) && $set['shop_name'] === '') unset($set['shop_name']);
         foreach (['inside' => 'delivery_in', 'outside' => 'delivery_out', 'free_over' => 'free_over'] as $a => $b) if (array_key_exists($a, $dl)) $set[$b] = (string)max(0, (int)$dl[$a]);
         if (array_key_exists('note', $dl)) $set['delivery_note'] = ll_clean($dl['note'], 300);
+        if (array_key_exists('usd', $dl)) $set['usd_rate'] = (string)max(1, min(1000, round((float)$dl['usd'], 2)));
+        if (array_key_exists('intl', $dl)) $set['intl_note'] = ll_clean($dl['intl'], 300);
         if (array_key_exists('cod', $py)) $set['cod_on'] = empty($py['cod']) ? '0' : '1';
         foreach (['bkash', 'nagad'] as $m) if (array_key_exists($m, $py)) { $n = ll_clean($py[$m], 20); $set["{$m}_number"] = $n; $set["{$m}_on"] = $n === '' ? '0' : '1'; }
         if (array_key_exists('note', $py)) $set['pay_note'] = ll_clean($py['note'], 300);

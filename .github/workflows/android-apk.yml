@@ -1,0 +1,43 @@
+name: Android app (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/android/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build APK
+        working-directory: app/android
+        run: gradle --no-daemon assembleRelease
+      - name: Name the APK
+        run: |
+          V=$(grep -oP "versionName '\K[^']+" app/android/app/build.gradle)
+          mkdir -p out
+          cp app/android/app/build/outputs/apk/release/app-release.apk "out/loom-lustre-app-v$V.apk"
+          echo "V=$V" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loom-lustre-apk
+          path: out/*.apk
+      - name: Publish as a release (download link for the phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="app-v${V}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" out/*.apk --title "Loom & Lustre app v${V} (build ${GITHUB_RUN_NUMBER})" --notes "Android app for loomlustreshop.com. Download the .apk on the phone and install it." --latest

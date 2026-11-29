@@ -50,6 +50,21 @@ const LL_MEN_ONLY = ['walnut-leather-brogues', 'tan-brogue-boots', 'black-penny-
 const LL_UNISEX = ['everyday-white-sneakers', 'red-canvas-sneakers', 'colour-pop-chunky-sneakers', 'black-mini-duffle-bag', 'grey-buckle-satchel', 'navy-dial-gold-watch', 'gold-round-sunglasses', 'black-browline-sunglasses', 'clear-frame-sunglasses', 'amber-tint-sunglasses'];
 const LL_SHARED = ['footwear', 'sneakers', 'bags', 'watches', 'eyewear'];
 /** Products of one category as seen inside a department (Men sees men's shoes, Women does not). */
+/** SQL for every product of a department (shared categories split men/women; new items can use tags #men / #unisex). */
+function nk_dept_where(string $dk): array {
+    $cats = array_column(nk_dept_cats($dk), 'slug'); if (!$cats) return ['0', []];
+    $own = array_values(array_diff($cats, LL_SHARED)); $sh = array_values(array_intersect($cats, LL_SHARED));
+    $parts = []; $a = [];
+    if ($own) { $parts[] = 'c.slug IN (' . implode(',', array_fill(0, count($own), '?')) . ')'; $a = array_merge($a, $own); }
+    if ($sh) {
+        $in = 'c.slug IN (' . implode(',', array_fill(0, count($sh), '?')) . ')'; $a = array_merge($a, $sh);
+        $mo = implode(',', array_fill(0, count(LL_MEN_ONLY), '?'));
+        if ($dk === 'men') { $l = array_merge(LL_MEN_ONLY, LL_UNISEX); $parts[] = "($in AND (p.slug IN (" . implode(',', array_fill(0, count($l), '?')) . ") OR p.tags LIKE '%#men%' OR p.tags LIKE '%#unisex%'))"; $a = array_merge($a, $l); }
+        elseif ($dk === 'women') { $parts[] = "($in AND p.slug NOT IN ($mo) AND p.tags NOT LIKE '%#men%')"; $a = array_merge($a, LL_MEN_ONLY); }
+        else $parts[] = $in;
+    }
+    return ['(' . implode(' OR ', $parts) . ')', $a];
+}
 function nk_dept_products(string $dk, string $slug, int $n): array {
     $w = 'c.slug=?'; $a = [$slug];
     if (in_array($slug, LL_SHARED, true)) {
@@ -73,33 +88,64 @@ function nk_discover(): array {
 
 /** Department the visitor is in (for the second menu row). */
 function nk_cur_dept(string $active): string {
-    if (preg_match('~^d/([a-z]+)~', $active, $m) && isset(nk_depts()[$m[1]])) return $m[1];
+    if (preg_match('~^(?:d|all)/([a-z]+)~', $active, $m) && isset(nk_depts()[$m[1]])) return $m[1];
     if (preg_match('~^c/([a-z0-9-]+)~', $active, $m)) {
         foreach (['women', 'men', 'kids', 'home', 'beauty'] as $k) if (isset(nk_depts()[$k]) && in_array($m[1], LL_DEPTS[$k][2], true)) return $k;
     }
     return isset(nk_depts()['women']) ? 'women' : (string)array_key_first(nk_depts());
 }
 /** PC second menu row: What's New, Sale, then each category of the department with a hover dropdown. */
+/** Brands with products in these categories (current store), most products first: [slug => [name, count]]. */
+function nk_cat_brands(array $slugs, int $n = 9): array {
+    if (!$slugs) return [];
+    $in = implode(',', array_fill(0, count($slugs), '?')); $o = [];
+    foreach (q("c.slug IN ($in) AND p.brand<>''", $slugs, 'p.sold DESC') as $p) { $b = brand_slug($p['brand']); $o[$b] = [$p['brand'], ($o[$b][1] ?? 0) + 1]; }
+    uasort($o, fn($a, $b) => $b[1] <=> $a[1]);
+    return array_slice($o, 0, $n, true);
+}
+/** One mega-menu column of brand wordmarks. $link builds the href for a brand slug. */
+function nk_mm_brands(string $title, array $brands, callable $link): string {
+    if (!$brands) return '';
+    $h = '<div class="nk-mm-c"><h5>' . e($title) . '</h5><div class="nk-mm-bw">';
+    foreach ($brands as $bs => [$bn, $cnt]) $h .= '<a href="' . e($link($bs)) . '">' . brand_mark_txt($bn) . '</a>';
+    return $h . '</div></div>';
+}
+/** Photo tiles with names (New Trends / Trending) for a mega menu. */
+function nk_mm_photos(string $title, array $ps): string {
+    if (!$ps) return '';
+    $h = '<div class="nk-mm-c"><h5>' . e($title) . '</h5><div class="nk-nt">';
+    foreach ($ps as $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), '', 120, 150) . '<span>' . e($p['name']) . '</span></a>';
+    return $h . '</div></div>';
+}
 function nk_subnav(string $dk): string {
     $dc = nk_dept_cats($dk); if (!$dc) return '';
     $slugs = array_column($dc, 'slug'); $in = implode(',', array_fill(0, count($slugs), '?'));
     $sq = fn(string $c, string $w) => url('search') . '?q=' . rawurlencode($w) . '&c=' . rawurlencode($c);
     $h = '<nav class="nk-sub2 only-d" aria-label="' . e(LL_DEPTS[$dk][0]) . ' categories"><div class="wrap nk-sub2-in">';
     $nw = q("c.slug IN ($in) AND p.is_new=1", $slugs, 'p.featured DESC, p.id DESC', 6);
+    $allB = nk_cat_brands($slugs, 18);
     if ($nw) {
-        $h .= '<div class="nk-dd"><a href="' . url('new') . '">What\'s New ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-new"><div><h5>Just In</h5><div class="nk-ji">';
+        $h .= '<div class="nk-dd"><a href="' . url('new') . '">What\'s New ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-x"><div class="nk-mm-c"><h5>Just In</h5><div class="nk-ji">';
         foreach (array_slice($nw, 0, 2) as $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), $p['name'], 120, 150) . '</a>';
-        $h .= '</div></div><div><h5>New Trends</h5><div class="nk-nt">';
-        foreach ((array_slice($nw, 2, 4) ?: array_slice($nw, 0, 4)) as $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), '', 120, 150) . '<span>' . e($p['name']) . '</span></a>';
-        $h .= '</div></div></div></div>';
+        $h .= '</div></div>';
+        // New Brands = brands of the newest products; New Styles From = the other brands in this department
+        $nb = []; foreach (q("c.slug IN ($in) AND p.brand<>''", $slugs, 'p.is_new DESC, p.id DESC', 60) as $p) { $b = brand_slug($p['brand']); if (!isset($nb[$b]) && count($nb) < 6) $nb[$b] = [$p['brand'], 1]; }
+        $h .= nk_mm_brands('New Brands', $nb, fn($b) => url('brand/' . $b));
+        $h .= nk_mm_brands('New Styles From', array_slice(array_diff_key($allB, $nb), 0, 6, true), fn($b) => url('brand/' . $b));
+        $h .= nk_mm_photos('New Trends', array_slice($nw, 2, 4) ?: array_slice($nw, 0, 4));
+        $h .= '</div></div>';
     }
-    $h .= '<div class="nk-dd"><a href="' . url('sale') . '">Sale ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-l"><a class="hl" href="' . url('sale') . '">Shop All</a>';
+    $h .= '<div class="nk-dd"><a href="' . url('sale') . '">Sale ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-x"><div class="nk-mm-c nk-mm-l"><a class="hl" href="' . url('sale') . '">Shop All</a>';
     foreach ($dc as $c) if ((nk_offs()[$c['slug']]['off'] ?? 0) > 0) $h .= '<a href="' . url('c/' . $c['slug']) . '?sort=off">' . e($c['name']) . ' on Sale</a>';
-    $h .= '</div></div>';
+    $h .= '</div>' . nk_mm_brands('Brands on Sale', array_slice($allB, 0, 6, true), fn($b) => url('sale') . '?b[]=' . rawurlencode($b));
+    $h .= nk_mm_photos('Biggest Discounts', q("c.slug IN ($in) AND p.old_price > p.price", $slugs, '(p.old_price - p.price) * 1.0 / p.old_price DESC', 4)) . '</div></div>';
     foreach ($dc as $c) {
-        $h .= '<div class="nk-dd"><a href="' . url('c/' . $c['slug']) . '">' . e($c['name']) . ' ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-l"><a class="hl" href="' . url('c/' . $c['slug']) . '">Shop All</a>';
+        $h .= '<div class="nk-dd"><a href="' . url('c/' . $c['slug']) . '">' . e($c['name']) . ' ' . icon('chev', 12) . '</a><div class="nk-mm nk-mm-x"><div class="nk-mm-c nk-mm-l"><a class="hl" href="' . url('c/' . $c['slug']) . '">Shop All</a>';
         foreach (LL_SUBS[$c['slug']] ?? [] as $lb => $w) $h .= '<a href="' . e($sq($c['slug'], $w)) . '">' . e($lb) . '</a>';
-        $h .= '<a href="' . url('c/' . $c['slug']) . '?sort=new">New Arrivals</a><a href="' . url('c/' . $c['slug']) . '?sort=popular">Best Sellers</a></div></div>';
+        $h .= '<a href="' . url('c/' . $c['slug']) . '?sort=new">New Arrivals</a><a href="' . url('c/' . $c['slug']) . '?sort=popular">Best Sellers</a></div>';
+        $cs = $c['slug'];
+        $h .= nk_mm_brands('Top Brands', nk_cat_brands([$cs], 6), fn($b) => url('c/' . $cs) . '?b[]=' . rawurlencode($b));
+        $h .= nk_mm_photos('Trending Now', nk_dept_products($dk, $cs, 4)) . '</div></div>';
     }
     return $h . '</div></nav>';
 }
@@ -204,3 +250,59 @@ function nk_dept_items(string $k): string {
 
 /** Styled photo for a category tile (assets/img/t/<slug>.webp), else the fallback. */
 function nk_tile_img(string $slug, string $fallback): string { return is_file(LL_ROOT . '/assets/img/t/' . $slug . '.webp') ? 'assets/img/t/' . $slug . '.webp' : $fallback; }
+
+/** Banner at the top of a listing page: the admin's banner for this page, else an automatic one from the page's own products. */
+function nk_page_banner(string $active, string $title, string $sub, array $list): string {
+    if (!function_exists('ll_banners')) require_once LL_ROOT . '/inc/admin_data.php';
+    foreach (ll_banners() as $b) if (!empty($b['on']) && ($b['page'] ?? '') === $active && ($b['img'] ?? '') !== '') {
+        $lk = (string)$b['link']; $href = $lk === '' ? '' : (preg_match('~^https?://~', $lk) ? $lk : url(ltrim($lk, '#/')));
+        $h = ($href ? '<a href="' . e($href) . '"' : '<div') . ' class="pbn pbn-img' . (!empty($b['dark']) ? ' dk' : '') . '"><img src="' . e(img_url($b['img'])) . '" alt="' . e($b['title'] ?: $title) . '" width="2000" height="700" fetchpriority="high">';
+        if ($b['title'] !== '' || ($b['kicker'] ?? '') !== '') $h .= '<span class="pbn-t">' . (($b['kicker'] ?? '') !== '' ? '<small>' . e($b['kicker']) . '</small>' : '') . '<b>' . e($b['title']) . '</b>' . (($b['text'] ?? '') !== '' ? '<em>' . e($b['text']) . '</em>' : '') . (($b['btn'] ?? '') !== '' ? '<i>' . e($b['btn']) . '</i>' : '') . '</span>';
+        return $h . ($href ? '</a>' : '</div>');
+    }
+    if (count($list) < 3 || preg_match('~^(search)~', $active)) return '';
+    $pick = array_slice(array_values(array_filter($list, fn($p) => p_image($p) !== '')), 0, 3);
+    $off = 0; foreach ($list as $p) if ($p['old_price'] > $p['price']) $off = max($off, (int)round(100 - $p['price'] * 100 / $p['old_price']));
+    $h = '<div class="pbn pbn-auto"><div class="pbn-t"><small>' . e(S('shop_name')) . '</small><b>' . e($title) . '</b>' . ($off >= 5 ? '<em>Up to ' . $off . '% off</em>' : ($sub !== '' ? '<em>' . e($sub) . '</em>' : '')) . '<span>' . number_format(count($list)) . ' styles · ' . count(array_unique(array_filter(array_column($list, 'brand')))) . ' brands</span></div><div class="pbn-p">';
+    foreach ($pick as $i => $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), '', 400, 500, $i === 0) . '</a>';
+    return $h . '</div></div>';
+}
+
+/* ---------- v1.9.1 filter attributes (Material, Occasion, Pattern, Curations), read from name/text/category.
+   Admin can override with tags like "material:Silk", "occasion:Wedding", "pattern:Floral". ---------- */
+function ll_attrs(array $p): array {
+    static $memo = [];
+    $id = (int)($p['id'] ?? 0); if ($id && isset($memo[$id])) return $memo[$id];
+    $t = ' ' . mb_strtolower($p['name'] . ' ' . ($p['short'] ?? '') . ' ' . ($p['tags'] ?? '')) . ' ';
+    $c = (string)($p['cat_slug'] ?? '');
+    $has = fn($w) => (bool)preg_match('~\b(' . $w . ')~u', $t);
+    $mat = [];
+    foreach (['Silk' => 'silk|banarasi|katan|kanjivaram', 'Cotton' => 'cotton|chikan|tee\b|block print', 'Linen' => 'linen', 'Georgette' => 'georgette', 'Chiffon' => 'chiffon', 'Tulle & Net' => 'tulle|net\b|mesh', 'Velvet' => 'velvet', 'Satin' => 'satin', 'Denim' => 'denim|jean', 'Wool & Knit' => 'wool|knit|sweater|cardigan', 'Leather' => 'leather|brogue|loafer|biker|saffiano|patent|croc', 'Suede' => 'suede', 'Canvas' => 'canvas', 'Wicker & Jute' => 'wicker|jute|woven', 'Gold Plated' => 'gold plated|kundan|gold', 'Sterling Silver' => 'silver|sterling', 'Pearl' => 'pearl', 'Crystal' => 'crystal|diamond|sapphire|emerald crystal|solitaire', 'Stainless Steel' => 'watch|steel', 'Ceramic' => 'ceramic', 'Glass' => 'glass\b|mirror', 'Acetate' => 'sunglass|aviator|cat-eye|frame'] as $m => $w) if ($has($w)) $mat[] = $m;
+    if (!$mat) $mat[] = ['ethnic' => 'Cotton', 'westernwear' => 'Polyester', 'men' => 'Cotton', 'kids' => 'Cotton', 'activewear' => 'Polyester', 'footwear' => 'Synthetic', 'sneakers' => 'Synthetic', 'bags' => 'Faux Leather', 'home' => 'Cotton', 'lx-gowns' => 'Tulle & Net', 'lx-bridal' => 'Silk', 'lx-heels' => 'Synthetic'][$c] ?? '';
+    $occ = [];
+    if ($has('bridal|wedding|lehenga|kanjivaram|zardozi|kundan|veil')) $occ[] = 'Wedding';
+    if ($has('saree|lehenga|kurti|kurta|anarkali|sharara|salwar|festive|eid|banarasi|zardozi|bangle')) $occ[] = 'Festive';
+    if ($has('gown|sequin|glitter|stiletto|clutch|minaudiere|party|tulle|evening|cocktail|slit')) $occ[] = 'Party';
+    if ($has('gown|evening|clutch|minaudiere|velvet|satin')) $occ[] = 'Evening Wear';
+    if ($has('suit|blazer|formal|waistcoat|pumps|court|brogue|loafer|structured|satchel|office')) $occ[] = 'Work';
+    if ($has('yoga|training|track|sports|leggings|running|gym') || $c === 'activewear') $occ[] = 'Sports';
+    if ($has('sweater|cardigan|jacket|coat|comforter|knit|boots|bomber')) $occ[] = 'Winter';
+    if ($has('duffle|tote|sling|crossbody|sunglass|aviator|sun hat|wicker')) $occ[] = 'Travel';
+    if ($has('tee|sneaker|canvas|romper|everyday|essential|lip balm|lotion|hoodie')) $occ[] = 'Everyday Essentials';
+    if (!array_intersect($occ, ['Wedding', 'Party', 'Work', 'Sports']) && !in_array($c, ['home', 'skincare', 'makeup', 'lips', 'nails', 'body', 'fragrance'], true)) $occ[] = 'Casual';
+    $pat = [];
+    foreach (['Floral' => 'floral|blossom|garden|rose print', 'Printed' => 'print|paisley|ikat|polka|fruit', 'Polka Dots' => 'polka', 'Checked' => 'check', 'Striped' => 'stripe', 'Embroidered' => 'embroider|zardozi|chikan|hand-stitched', 'Embellished' => 'embellish|sequin|crystal mesh|glitter|beaded', 'Quilted' => 'quilt', 'Textured' => 'textured|croc|pebble|woven|wicker|pleated|ruffle|tiered', 'Self Design' => 'banarasi|kanjivaram|katan'] as $k => $w) if ($has($w)) $pat[] = $k;
+    if (!$pat && !in_array($c, ['skincare', 'makeup', 'lips', 'nails', 'body', 'fragrance'], true)) $pat[] = 'Solid';
+    foreach (list_csv((string)($p['tags'] ?? '')) as $tg) if (preg_match('~^(material|occasion|pattern):\s*(.+)$~i', $tg, $m)) { $k = strtolower($m[1]); $v = ucwords(trim($m[2])); if ($k === 'material') $mat = [$v]; elseif ($k === 'occasion') array_unshift($occ, $v); else $pat = [$v]; }
+    $cur = [];
+    if ((int)($p['sold'] ?? 0) >= 20 || !empty($p['featured'])) $cur[] = 'Bestsellers';
+    if ((time() - (strtotime((string)($p['created'] ?? '')) ?: 0)) / 86400 <= 45) $cur[] = 'New Arrivals';
+    if (in_array((string)($p['brand'] ?? ''), ['Loom & Lustre', 'Loom & Lustre Luxe', ''], true)) $cur[] = 'Only at Loom & Lustre';
+    if ((int)$p['price'] < 1500) $cur[] = 'Budget Buys';
+    if ((int)$p['price'] >= 10000) $cur[] = 'Premium Picks';
+    $off = (int)($p['old_price'] ?? 0) > (int)$p['price'] ? 100 - $p['price'] * 100 / $p['old_price'] : 0;
+    if ($off >= 30) $cur[] = 'Steal Deals';
+    $r = ['mat' => array_values(array_unique(array_filter($mat))), 'occ' => array_values(array_unique($occ)), 'pat' => array_values(array_unique($pat)), 'cur' => $cur];
+    if ($id) $memo[$id] = $r;
+    return $r;
+}
