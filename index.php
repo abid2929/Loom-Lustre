@@ -8,6 +8,7 @@ $route = trim((string)($_GET['route'] ?? ''), '/');
 if ($route === '' && isset($_SERVER['PATH_INFO'])) $route = trim($_SERVER['PATH_INFO'], '/');
 $parts = $route === '' ? [] : explode('/', $route);
 $page = $parts[0] ?? '';
+if ($page === 'pay') { require_once __DIR__ . '/inc/pay.php'; ll_pay_route($parts); }   // SSLCommerz returns here (no site lock)
 ll_gate();   // site lock (admin > Site lock)
 
 const P_SQL = 'SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.active=1';
@@ -29,6 +30,7 @@ if ($page === 'api') {
         foreach ($rows as $r) $out[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'url' => url('p/' . $r['slug']), 'img' => img_small(p_image($r)), 'price' => (int)$r['price'], 'old' => (int)$r['old_price'], 'size' => $r['size'], 'stock' => (int)$r['stock'], 'shades' => list_csv((string)$r['shades'])];
         json_out($out);
     }
+    if (in_array($a, ['me', 'otp_send', 'otp_verify', 'me_logout', 'me_save', 'me_addr'], true)) { require_once __DIR__ . '/inc/account.php'; ll_account_api($a); }
     if ($a === 'suggest') {   // search box suggestions: products, brands, categories
         $s = trim(mb_strtolower((string)($_GET['q'] ?? ''))); if (mb_strlen($s) < 2) json_out(['p' => [], 'b' => [], 'c' => []]);
         $lk = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $s) . '%';
@@ -40,6 +42,7 @@ if ($page === 'api') {
         json_out(['p' => $P, 'b' => $B, 'c' => $C]);
     }
     if ($a === 'partner' && $_SERVER['REQUEST_METHOD'] === 'POST') {   // "Sell on Loom & Lustre" applications
+        require_once LL_ROOT . '/inc/admin_data.php';   // ll_clean()
         if (!rate_ok('partner', 5, 3600)) json_out(['ok' => false, 'error' => 'Too many tries. Please try again later.'], 429);
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
         if (($in['web'] ?? '') !== '') json_out(['ok' => true]);   // bot trap
@@ -70,8 +73,9 @@ if ($page === 'api') {
         $area = ($in['area'] ?? '') === 'out' ? 'out' : 'in';
         $note = trim(mb_substr((string)($in['note'] ?? ''), 0, 400));
         $pay = (string)($in['payment'] ?? 'cod'); if (!isset(PAYMENTS[$pay]) || S($pay . '_on') !== '1') $pay = S('cod_on') === '1' ? 'cod' : $pay;
+        if ($pay === 'online') { require_once __DIR__ . '/inc/pay.php'; if (!ll_ssl_ready()) $pay = S('cod_on') === '1' ? 'cod' : 'online'; }
         $trx = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', mb_substr((string)($in['trx'] ?? ''), 0, 30)));
-        if ($pay !== 'cod' && strlen($trx) < 6) json_out(['ok' => false, 'error' => 'Please write the Transaction ID from your ' . PAYMENTS[$pay] . ' message.'], 422);
+        if (!in_array($pay, ['cod', 'online'], true) && strlen($trx) < 6) json_out(['ok' => false, 'error' => 'Please write the Transaction ID from your ' . PAYMENTS[$pay] . ' message.'], 422);
         if ($name === '' || $addr === '') json_out(['ok' => false, 'error' => 'Please write your name and full address.'], 422);
         if (!preg_match('/^01[3-9]\d{8}$/', $phone)) json_out(['ok' => false, 'error' => 'Please give a valid 11 digit mobile number (01XXXXXXXXX).'], 422);
         $items = []; $sub = 0;
@@ -97,7 +101,7 @@ if ($page === 'api') {
         $pdo = db();
         $pdo->beginTransaction();
         $pdo->prepare('INSERT INTO orders(code,name,phone,address,area,note,items,subtotal,delivery,total,ip,created,updated,payment,trx_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub - $disc, $del, $sub - $disc + $del, client_ip(), $now, $now, $pay, $pay === 'cod' ? '' : $trx]);
+            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub - $disc, $del, $sub - $disc + $del, client_ip(), $now, $now, $pay, in_array($pay, ['cod', 'online'], true) ? '' : $trx]);
         $dec = $pdo->prepare('UPDATE products SET stock=MAX(0,stock-?), sold=sold+? WHERE id=?');
         foreach ($items as $it) $dec->execute([$it['qty'], $it['qty'], $it['id']]);
         $pdo->commit();
@@ -107,9 +111,18 @@ if ($page === 'api') {
         }
         $o = ['name' => $name, 'code' => $code, 'total' => $sub - $disc + $del];
         send_sms($phone, fill_tpl(S('sms_order'), $o));
+        require_once __DIR__ . '/inc/account.php'; ll_cust_after_order($phone, $name, $addr, $area);
+        ll_acc_tables(); $em = db()->prepare('SELECT email FROM cust_prof WHERE phone=?'); $em->execute([$phone]); $em = (string)($em->fetchColumn() ?: '');
+        if ($em !== '' && filter_var($em, FILTER_VALIDATE_EMAIL) && function_exists('mail')) {   // order confirmation to the customer (email saved in their account)
+            $lines = array_map(fn($i) => "- {$i['name']}" . ($i['shade'] ? " ({$i['shade']})" : '') . " x{$i['qty']}  Tk " . number_format($i['qty'] * $i['price']), $items);
+            $body = "Hi $name,\n\nThank you for your order at " . S('shop_name') . ". We will call you on $phone to confirm it soon.\n\nOrder: $code\n" . implode("\n", $lines) . "\n" . ($disc ? "Coupon: -Tk $disc\n" : '') . "Delivery: Tk $del\nTotal: Tk " . number_format($sub - $disc + $del) . ($pay === 'cod' ? ' (cash on delivery)' : '') . "\n\nDelivery address: $addr\n\nSee your order: " . site_origin() . url('order/' . $code) . '?ph=' . substr($phone, -4) . "\n\n" . S('shop_name');
+            @mail($em, 'Your order ' . $code . ' - ' . S('shop_name'), $body, 'Content-Type: text/plain; charset=UTF-8' . (S('notify_email') !== '' ? "\r\nReply-To: " . S('notify_email') : ''));
+        }
         $eid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['event_id'] ?? '')) ?: 'order-' . $code;
         capi_event('Purchase', $eid, ['currency' => 'BDT', 'value' => $sub - $disc + $del, 'content_ids' => array_map(fn($i) => (string)$i['id'], $items), 'content_type' => 'product', 'num_items' => array_sum(array_column($items, 'qty'))], ['phone' => $phone, 'name' => $name]);
-        json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => url('order/' . $code . '?ph=' . substr($phone, -4))]);
+        $ourl = url('order/' . $code) . '?ph=' . substr($phone, -4);
+        if ($pay === 'online') { $os = db()->prepare('SELECT * FROM orders WHERE code=?'); $os->execute([$code]); $gw = ll_ssl_start($os->fetch()); json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => $gw ?: $ourl . '&pay=fail', 'gateway' => $gw !== '']); }
+        json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => $ourl]);
     }
     if ($a === 'review' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
@@ -193,6 +206,7 @@ case '':
 </section>
 
 <?php $on = fn(string $k) => S("h_{$k}_on") === '1'; $T = fn(string $k) => S("h_{$k}_t"); $Sb = fn(string $k) => S("h_{$k}_s"); $offs = nk_offs(); ?>
+<?php $HB = []; ob_start(); ?>
 <?php if ($on('cats')): ?>
 <section class="wrap nk-strip" aria-label="Categories">
   <div class="nk-strip-in">
@@ -210,6 +224,7 @@ case '':
   </div>
 </section>
 <?php endif; ?>
+<?php $HB['cats'] = ($HB['cats'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php $bst = array_filter(ll_brand_stats(), fn($b) => $b['origin'] !== 'house' && $b['n'] > 0); uasort($bst, fn($a, $b) => ($b['off'] <=> $a['off']) ?: ($b['n'] <=> $a['n'])); $bsp = array_slice($bst, 0, 10, true); if (count($bsp) >= 5): ?>
 <section class="wrap nk-sec">
@@ -225,6 +240,7 @@ case '':
   <div class="nk-bw"><?php foreach (array_slice($bst, 0, 23, true) as $bs => $b): ?><a href="<?= url('brand/' . $bs) ?>"><?= brand_mark_txt($b['name']) ?><small><?= $b['n'] ?> item<?= $b['n'] === 1 ? '' : 's' ?></small></a><?php endforeach; ?><a href="<?= url('brands') ?>" class="all"><b>All brands</b><small><?= count($bst) ?> brands <?= icon('chev', 12) ?></small></a></div>
 </section>
 <?php endif; ?>
+<?php $HB['cats'] = ($HB['cats'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php if ($on('celeb')): $tl = nk_tiles(LL_CELEB); if ($tl): ?>
 <section class="wrap nk-sec">
@@ -236,6 +252,7 @@ case '':
   </div>
 </section>
 <?php endif; endif; ?>
+<?php $HB['celeb'] = ($HB['celeb'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php if ($on('spot')): $sp = array_filter($cats, fn($c) => ($offs[$c['slug']]['n'] ?? 0) > 0); usort($sp, fn($a, $b) => ($offs[$b['slug']]['off'] <=> $offs[$a['slug']]['off']) ?: ($a['sort'] <=> $b['sort'])); $sp = array_slice($sp, 0, 10); if ($sp): ?>
 <section class="wrap nk-sec">
@@ -247,6 +264,7 @@ case '':
   </div>
 </section>
 <?php endif; endif; ?>
+<?php $HB['spot'] = ($HB['spot'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php if ($on('eid')): $tl = nk_tiles(LL_EID); if ($tl): ?>
 <section class="wrap nk-sec">
@@ -258,6 +276,7 @@ case '':
   </div>
 </section>
 <?php endif; endif; ?>
+<?php $HB['eid'] = ($HB['eid'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php if ($on('styles')): $st = array_values(array_filter($cats, fn($c) => count(nk_cat_imgs($c['slug'], 2)) >= 2)); if ($st): ?>
 <section class="wrap nk-sec">
@@ -269,6 +288,7 @@ case '':
   </div>
 </section>
 <?php endif; endif; ?>
+<?php $HB['styles'] = ($HB['styles'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php $pk = $on('picks') ? nk_coll('stylists-picks') : null; $pkp = $pk ? nk_coll_products((int)$pk['id'], 8) : []; if ($pkp): ?>
 <section class="wrap nk-sec">
@@ -280,6 +300,7 @@ case '':
   </div>
 </section>
 <?php endif; ?>
+<?php $HB['picks'] = ($HB['picks'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php $lx = $on('luxe') ? nk_coll('luxe-edit') : null; if ($lx): $tiles = array_values(array_filter(array_map('nk_coll', ['wedding-season', 'weekend-casual', 'party-night', 'office-ready', 'eid-edit', 'bridal-glow']))); $tiles = array_slice($tiles, 0, 4); ?>
 <section class="wrap nk-sec">
@@ -293,6 +314,7 @@ case '':
   </div>
 </section>
 <?php endif; ?>
+<?php $HB['luxe'] = ($HB['luxe'] ?? '') . ob_get_clean(); ?><?php ob_start(); ?>
 
 <?php if ($on('circles')): ?>
 <section class="wrap nk-sec">
@@ -306,6 +328,8 @@ case '':
   </div>
 </section>
 <?php endif; ?>
+<?php $HB['circles'] = ($HB['circles'] ?? '') . ob_get_clean(); ?>
+<?php foreach (ll_home_order() as $k) echo $HB[$k] ?? ''; ?>
 
 <?= nk_seo_text() ?>
     <?php
@@ -608,7 +632,13 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
       <?php if (!$list): ?>
         <div class="empty-box"><?= icon('search', 40) ?><h2>Nothing found</h2><p><?= $nsel ? 'No product matches these filters. Remove one to see more.' : 'Try another word, like saree, sneakers or headphones.' ?></p><a class="btn" href="<?= e($nsel ? $reset : url('shop')) ?>"><?= $nsel ? 'Clear filters' : 'See all products' ?></a></div>
       <?php else: ?>
-        <?= product_grid($list, 'grid lxl-grid') ?>
+        <?php $per = 48; $pgs = (int)ceil(count($list) / $per); $pg = max(1, min($pgs, (int)($_GET['pg'] ?? 1))); ?>
+        <?= product_grid(array_slice($list, ($pg - 1) * $per, $per), 'grid lxl-grid') ?>
+        <?php if ($pgs > 1): ?><nav class="pager" aria-label="Pages">
+          <?php if ($pg > 1): ?><a href="<?= e($lnk(['pg' => $pg > 2 ? $pg - 1 : null])) ?>" rel="prev">&lsaquo; Prev</a><?php endif; ?>
+          <?php foreach (array_unique(array_filter([1, $pg - 2, $pg - 1, $pg, $pg + 1, $pg + 2, $pgs], fn($i) => $i >= 1 && $i <= $pgs)) as $j => $i): ?><?php if ($j > 0 && $i - ($prevI ?? 0) > 1): ?><span>…</span><?php endif; $prevI = $i; ?><a href="<?= e($lnk(['pg' => $i > 1 ? $i : null])) ?>"<?= $i === $pg ? ' class="on" aria-current="page"' : '' ?>><?= $i ?></a><?php endforeach; ?>
+          <?php if ($pg < $pgs): ?><a href="<?= e($lnk(['pg' => $pg + 1])) ?>" rel="next">Next &rsaquo;</a><?php endif; ?>
+        </nav><?php endif; ?>
       <?php endif; ?>
     </div>
   </div>
@@ -789,6 +819,7 @@ case 'checkout':
       <h2>Delivery details</h2>
       <label>Your name<input name="name" required autocomplete="name" placeholder="Full name"></label>
       <label>Mobile number<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX"></label>
+      <div class="co-saved" id="coSaved" hidden><small>Your saved addresses</small><div></div></div>
       <label>Full address<textarea name="address" required rows="3" placeholder="House, road, area, thana, district"></textarea></label>
       <fieldset class="area"><legend>Delivery area</legend>
         <label class="radio"><input type="radio" name="area" value="in" checked><span><b><?= e(S('delivery_in_label')) ?></b><small><?= money(S('delivery_in')) ?></small></span></label>
@@ -799,6 +830,7 @@ case 'checkout':
       <fieldset class="area paym"><legend>Payment</legend>
         <?php $pm = []; if (S('cod_on') === '1') $pm['cod'] = ['Cash on delivery', 'Pay when you receive your order.'];
         foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $pm[$k] = [PAYMENTS[$k], 'Send money to ' . S($k . '_number') . ' (' . S($k . '_type') . ')'];
+        if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; if (ll_ssl_ready()) $pm = ['online' => ['Pay online: bKash, Nagad, Rocket or card', 'Pay securely on the next page (SSLCommerz).']] + $pm; }
         if (!$pm) $pm['cod'] = ['Cash on delivery', 'Pay when you receive your order.'];
         $first = true; foreach ($pm as $k => [$n, $d]): ?>
         <label class="radio"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span><b><?= e($n) ?></b><small><?= e($d) ?></small></span></label>
@@ -836,6 +868,11 @@ case 'order':
     <h1>Thank you, <?= e($o['name']) ?>!</h1>
     <p>Your order <b><?= e($o['code']) ?></b> is placed. We will call you on <b><?= e($o['phone']) ?></b> to confirm it soon.</p>
     <p class="status">Status: <b><?= e(ORDER_STATUS_EN[$o['status']] ?? $o['status']) ?></b></p>
+    <?php if (($o['payment'] ?? '') === 'online'): $pf = (string)($_GET['pay'] ?? ''); ?>
+    <?php if ((int)$o['paid'] === 1): ?><p class="pay-st ok"><?= icon('check', 18) ?> Payment received. Thank you!</p>
+    <?php elseif ($o['status'] !== 'cancelled'): ?><p class="pay-st"><?= $pf === 'cancel' ? 'You cancelled the payment.' : ($pf === 'fail' ? 'The payment did not go through.' : 'This order is waiting for payment.') ?> Your order is saved.</p>
+    <a class="btn" href="<?= url('pay/start/' . $o['code']) ?>?ph=<?= e(substr($o['phone'], -4)) ?>">Pay now <?= money($o['total']) ?></a><?php endif; ?>
+    <?php endif; ?>
   </div>
   <div class="summary">
     <?php foreach ($items as $it): ?>
@@ -845,7 +882,7 @@ case 'order':
     <div class="row"><span>Subtotal</span><b><?= money($cpo ? $isum : $o['subtotal']) ?></b></div>
     <?php if ($cpo): ?><div class="row"><span>Coupon<?= !empty($cpm[1]) ? ' ' . e($cpm[1]) : '' ?></span><b>−<?= money($cpo) ?></b></div><?php endif; ?>
     <div class="row"><span>Delivery</span><b><?= $o['delivery'] ? money($o['delivery']) : 'Free' ?></b></div>
-    <div class="row total"><span>Total<?= ($o['payment'] ?? 'cod') === 'cod' ? ' (cash on delivery)' : ' (' . e(ucfirst((string)$o['payment'])) . ')' ?></span><b><?= money($o['total']) ?></b></div>
+    <div class="row total"><span>Total<?= ($o['payment'] ?? 'cod') === 'cod' ? ' (cash on delivery)' : (($o['payment'] ?? '') === 'online' ? ((int)$o['paid'] === 1 ? ' (paid online)' : ' (online payment)') : ' (' . e(ucfirst((string)$o['payment'])) . ')') ?></span><b><?= money($o['total']) ?></b></div>
     <p class="addr"><?= icon('pin', 17) ?><?= e($o['address']) ?></p>
   </div>
   <div class="thanks-act">
@@ -869,11 +906,21 @@ case 'login':
       <label class="nk-ph"><span>+880</span><input name="phone" inputmode="tel" autocomplete="tel" maxlength="14" placeholder="Mobile number" required></label>
       <p class="err" hidden>Please enter a valid 11 digit mobile number (01XXXXXXXXX).</p>
       <button class="btn block">Continue</button>
-      <small>No password needed. We use your number for your orders and delivery calls.</small>
+      <small data-lg-note>No password needed. We use your number for your orders and delivery calls.</small>
+    </form>
+    <form id="llOtp" novalidate hidden>
+      <p class="nk-otp-t">We sent a 6 digit code by SMS to <b data-otp-ph></b> <button type="button" data-otp-back>Change</button></p>
+      <input name="code" class="nk-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6 digit code">
+      <p class="err" hidden></p>
+      <button class="btn block">Verify &amp; login</button>
+      <button type="button" class="nk-resend" data-otp-resend disabled>Send the code again</button>
     </form>
     <div id="llMe" hidden>
-      <p class="nk-me">Logged in as <b data-me-ph></b> <button type="button" data-logout>Change</button></p>
+      <p class="nk-me"><span data-me-hi>Hello!</span> <b data-me-ph></b> <button type="button" data-logout>Log out</button></p>
+      <div class="nk-me-sec" data-me-prof hidden><h2>My details</h2><form class="nk-mini" data-prof-f><input name="name" placeholder="Your name" maxlength="80"><input name="email" type="email" placeholder="Email (optional)" maxlength="120"><button class="btn ghost">Save</button></form></div>
       <h2>My Orders</h2><div class="nk-orders" data-me-o></div>
+      <div class="nk-me-sec" data-me-addr hidden><h2>Saved addresses</h2><div class="nk-addr" data-addr-l></div>
+        <details class="nk-add"><summary>+ Add an address</summary><form class="nk-mini" data-addr-f><input name="label" placeholder="Label (Home, Office)" maxlength="30"><input name="name" placeholder="Receiver name" maxlength="80"><textarea name="address" rows="2" placeholder="House, road, area, city" maxlength="300"></textarea><label class="nk-area"><input type="radio" name="area" value="in" checked> Inside Dhaka</label><label class="nk-area"><input type="radio" name="area" value="out"> Outside Dhaka</label><p class="err" hidden></p><button class="btn ghost">Save address</button></form></details></div>
       <div class="nk-me-l"><a href="<?= url('wishlist') ?>"><?= icon('heart', 18) ?>My Wishlist</a><a href="<?= url('track') ?>"><?= icon('truck', 18) ?>Track an order</a><a href="<?= url('shop') ?>"><?= icon('bag', 18) ?>Continue shopping</a></div>
     </div>
   </div>

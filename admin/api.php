@@ -285,8 +285,25 @@ if ($a === 'stats') {
 }
 
 /* secrets: tokens and keys, never sent back in full. Admin name => settings key */
-const SECRET_MAP = ['capi_token' => 'capi_token', 'capi_test' => 'capi_test', 'sf_key' => 'steadfast_key', 'sf_secret' => 'steadfast_secret', 'sf_base' => 'sf_base', 'sms_url' => 'sms_tpl', 'sms_admin' => 'sms_admin', 'sms_on_order' => 'sms_on', 'sms_on_status' => 'sms_on_status', 'gemini_key' => 'gemini_key'];
-const SECRET_HIDDEN = ['capi_token', 'sf_secret', 'gemini_key', 'sms_url'];
+const SECRET_MAP = ['capi_token' => 'capi_token', 'capi_test' => 'capi_test', 'sf_key' => 'steadfast_key', 'sf_secret' => 'steadfast_secret', 'sf_base' => 'sf_base', 'sms_url' => 'sms_tpl', 'sms_admin' => 'sms_admin', 'sms_on_order' => 'sms_on', 'sms_on_status' => 'sms_on_status', 'gemini_key' => 'gemini_key', 'ssl_on' => 'online_on', 'ssl_store' => 'ssl_store_id', 'ssl_pass' => 'ssl_store_pass', 'ssl_live' => 'ssl_live'];
+const SECRET_HIDDEN = ['capi_token', 'sf_secret', 'gemini_key', 'sms_url', 'ssl_pass'];
+if ($a === 'setup_status') {   // first-time setup checklist on the dashboard (v1.9.2)
+  need('settings');
+  $n = (int)$pdo->query('SELECT COUNT(*) FROM admins WHERE active=1')->fetchColumn();
+  $own = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE ext_id='' OR ext_id IS NULL")->fetchColumn();
+  out(['data' => [
+    ['shop', 'Shop phone, WhatsApp and address', 'দোকানের ফোন, হোয়াটসঅ্যাপ ও ঠিকানা', 'settings/store', S('phone') !== '' && S('whatsapp') !== '' && S('address') !== ''],
+    ['email', 'Email for new-order alerts', 'নতুন অর্ডারের ইমেইল', 'settings/store', S('notify_email') !== ''],
+    ['delivery', 'Delivery charge inside / outside Dhaka', 'ডেলিভারি চার্জ', 'settings/delivery', S('delivery_in') !== '' && S('delivery_out') !== ''],
+    ['pay', 'bKash / Nagad number or online payment', 'বিকাশ/নগদ নম্বর বা অনলাইন পেমেন্ট', 'settings/payment', S('bkash_number') !== '' || S('nagad_number') !== '' || S('ssl_store_id') !== ''],
+    ['sms', 'SMS gateway (login codes + order SMS)', 'এসএমএস গেটওয়ে (লগইন কোড ও অর্ডার এসএমএস)', 'settings/sms', S('sms_tpl') !== '' || S('sms_api_key') !== ''],
+    ['courier', 'Steadfast courier keys', 'স্টেডফাস্ট কুরিয়ার কী', 'settings/courier', S('steadfast_key') !== ''],
+    ['pixel', 'Facebook Pixel / Google Analytics', 'ফেসবুক পিক্সেল / গুগল অ্যানালিটিক্স', 'settings/pixel', S('pixel_id') !== '' || S('ga_id') !== ''],
+    ['seo', 'Google search title and description', 'গুগল সার্চের টাইটেল ও বর্ণনা', 'settings/seo', S('meta_title') !== '' && S('meta_desc') !== ''],
+    ['staff', 'Staff logins (Manager / Staff)', 'স্টাফ লগইন (ম্যানেজার/স্টাফ)', 'settings/security', $n > 1],
+    ['products', 'Add your own products with photos', 'নিজের পণ্য ছবিসহ যোগ করুন', 'product/new', $own > 0],
+  ]]);
+}
 if ($a === 'secrets_get') {
   need('settings'); $o = [];
   foreach (SECRET_MAP as $k => $sk) $o[$k] = in_array($k, SECRET_HIDDEN, true) ? (S($sk) === '' ? '' : '__set__') : S($sk);

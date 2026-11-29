@@ -118,6 +118,11 @@ function db(): PDO {
         require_once __DIR__ . '/brands.php'; ll_assign_brands($pdo);
         $pdo->exec("UPDATE settings SET v='Iconic Styles, Unreal Savings' WHERE k='h_spot_t' AND lower(v)='in the spotlight'");
     }
+    // v1.9.2: the big catalogue (~1,400 products, every section), added once
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v20_cat'")->fetchColumn() && !defined('LL_DEMO') && (int)$pdo->query("SELECT COUNT(*) FROM categories WHERE slug='ethnic'")->fetchColumn() > 0) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v20_cat','1')");
+        require_once __DIR__ . '/catalog_seed.php'; ll_seed_catalog($pdo);
+    }
     // v1.9.1: old beauty-only shop texts become fashion + beauty (only when the owner has not changed them)
     if (!$pdo->query("SELECT 1 FROM settings WHERE k='v19_text'")->fetchColumn()) {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v19_text','1')");
@@ -324,7 +329,7 @@ const ORDER_STATUS_EN = [
     'new' => 'Received', 'confirmed' => 'Confirmed', 'shipped' => 'On the way',
     'delivered' => 'Delivered', 'cancelled' => 'Cancelled', 'returned' => 'Returned',
 ];
-const PAYMENTS = ['cod' => 'Cash on delivery', 'bkash' => 'bKash', 'nagad' => 'Nagad'];
+const PAYMENTS = ['cod' => 'Cash on delivery', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'online' => 'Online payment'];
 
 /* ---------- outside services (all optional, switched on from Admin > Site settings) ---------- */
 function http_call(string $method, string $url, array $headers = [], ?string $body = null, int $timeout = 12): array {
@@ -519,4 +524,11 @@ button{margin-top:12px;width:100%;padding:13px;border:0;border-radius:12px;backg
 <button>Enter · প্রবেশ করুন</button><div class="err">{$err}</div><small>Only for the shop team · শুধু শপ টিমের জন্য</small></form></body></html>
 HTML;
     exit;
+}
+
+/** Home page section order (admin > Home page: move up / down). */
+function ll_home_order(): array {
+    $d = ['cats', 'celeb', 'spot', 'eid', 'styles', 'picks', 'luxe', 'circles'];
+    $o = array_values(array_intersect(array_map('trim', explode(',', S('h_order'))), $d));
+    return array_values(array_unique(array_merge($o, $d)));
 }

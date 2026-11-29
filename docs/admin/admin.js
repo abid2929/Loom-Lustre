@@ -91,7 +91,7 @@ const Mock = {
     if (a === "courier_status") return { ok: 1, status: "in_review" };
     if (a === "courier_balance") return { ok: 1, balance: 2450 };
     if (a === "stats") { const v = this.get("visits", {}); return { days: v, live: 3 + Math.floor(Math.random() * 9), capi: { events: 0, ok: 0 }, audit: [] } }
-    if (a === "secrets_get") { const s = this.get("secrets", {}); const o = {}; for (const k of ["capi_token", "capi_test", "sf_key", "sf_secret", "sf_base", "sms_url", "sms_admin", "sms_on_order", "sms_on_status", "gemini_key"]) o[k] = ["capi_token", "sf_secret", "gemini_key", "sms_url"].includes(k) ? (s[k] ? "__set__" : "") : (s[k] ?? ""); return { data: o } }
+    if (a === "secrets_get") { const s = this.get("secrets", {}); const o = {}; for (const k of ["capi_token", "capi_test", "sf_key", "sf_secret", "sf_base", "sms_url", "sms_admin", "sms_on_order", "sms_on_status", "gemini_key", "ssl_on", "ssl_store", "ssl_pass", "ssl_live"]) o[k] = ["capi_token", "sf_secret", "gemini_key", "sms_url", "ssl_pass"].includes(k) ? (s[k] ? "__set__" : "") : (s[k] ?? ""); return { data: o } }
     if (a === "secrets_put") { const s = this.get("secrets", {}); for (const k in b.data) { const v = b.data[k]; if (v === "__set__" || (v === "" && ["capi_token", "sf_secret", "gemini_key", "sms_url"].includes(k))) continue; s[k] = v } this.set("secrets", s); return { ok: 1 } }
     if (a === "sms_test") return { ok: true, msg: "Demo: SMS is not really sent." };
     if (a === "users") return { data: this.get("users", []) };
@@ -191,7 +191,7 @@ async function Dash(V) {
   const cnt = s => O.filter(o => o.status === s).length, todayOrders = O.filter(o => day(o.t) === today).length;
   const custs = new Set(O.map(o => o.phone)).size, inStock = P.filter(x => !x.off && (x.st === undefined || x.st === "" || x.st > 0)).length, low = P.filter(x => x.st !== undefined && x.st !== "" && x.st < 10).length;
   const repeat = Object.values(O.reduce((m, o) => (m[o.phone] = (m[o.phone] || 0) + 1, m), {})).filter(n => n > 1).length;
-  let st = { days: {}, live: 0 }; if (can("dashboard")) st = await api("stats");
+  let st = { days: {}, live: 0 }; if (can("dashboard")) st = await api("stats"); let su = []; if (can("settings")) { try { su = (await api("setup_status")).data || [] } catch (e) { } }
   const todayVis = typeof st.days?.[today] === "number" ? st.days[today] : 0;
   const days = [...Array(7)].map((_, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return d.toISOString().slice(0, 10) });
   const series = days.map(d => valid.filter(o => day(o.t) === d).reduce((a, o) => a + o.total, 0));
@@ -200,6 +200,7 @@ async function Dash(V) {
   const qa = [["product/new", "plus", "New product", "#b8304b", can("products")], ["neworder", "cart", "Manual order", "#7c3aed", can("orders")], ["pending", "clock", "Pending orders", "#f59e0b", can("orders"), cnt("pending")], ["inventory", "stock", "Update stock", "#16a34a", can("inventory"), low || ""], ["banners", "image", "Banners & offers", "#2563eb", can("banners")], ["store", "ext", "View shop", "#c2185b", true]].filter(x => x[4]);
   V.innerHTML = `
   <div class="hello"><div><h2><span>${greet}</span>, ${esc(ME.name || ME.u || "")} 👋</h2><p><span>Today</span>: <b>${todayOrders}</b> <span class="tl">new orders</span> · <b>${tk(todaySales)}</b> <span class="tl">sales</span> · <b>${cnt("pending")}</b> <span class="tl">waiting</span></p></div></div>
+  ${setupCard(su)}
   <div class="qa">${qa.map(x => `<button class="qa-b" onclick="quick('${x[0]}')" style="--c:${x[3]}"><i>${ic(x[1])}</i><span>${x[2]}</span>${x[5] ? `<em>${x[5]}</em>` : ""}</button>`).join("")}</div>
   <div class="card card-b" style="margin-bottom:16px"><div class="vis">
    <div style="background:#eef5ff"><div><b style="color:#2563eb">${todayVis.toLocaleString()}</b><small style="color:#2563eb">Unique visitors today</small></div>${ic("users", "color:#2563eb;width:26px;height:26px")}</div>
@@ -380,4 +381,10 @@ async function SiteLock(V) {
    <div><button class="btn" id="glSave">${ic("check")} Save · সেভ</button></div>
    <p class="mu sm" style="margin:0">Admin panel always works without this password. Product pages, cart and checkout are all behind the lock while it is on.</p></div>`;
   $("#glSave").onclick = async () => { if (DEMO) return toast("Works on the real website"); const j = await api("gate_save", { on: $("#glOn").checked, pass: $("#glPass").value }); toast(j.error || (j.on ? "Website locked 🔒" : "Website open for everyone 🔓")); if (!j.error) SiteLock(V) };
+}
+
+function setupCard(su) {
+  if (!Array.isArray(su) || !su.length) return ""; const done = su.filter(x => x[4]).length;
+  try { if (done === su.length || localStorage.getItem("ll_setup_hide") === "1") return "" } catch (e) { }
+  return `<div class="card setup-c" style="margin-bottom:16px"><div class="card-h"><div><h3>${NL("Finish setting up your shop", "দোকান সেটআপ শেষ করুন")}</h3><p>${done} of ${su.length} done · ${done}/${su.length} সম্পন্ন</p></div><button type="button" class="btn w s" onclick="try{localStorage.setItem('ll_setup_hide','1')}catch(e){};this.closest('.setup-c').remove()">Hide · লুকান</button></div><div class="card-b"><div style="height:6px;background:#eee;border-radius:9px;overflow:hidden;margin-bottom:12px"><i style="display:block;height:100%;width:${Math.round(done * 100 / su.length)}%;background:#16a34a"></i></div>${su.map(x => `<a href="#${x[3]}" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #f0f0f0;color:inherit;text-decoration:none"><b style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;${x[4] ? "background:#16a34a;color:#fff" : "border:2px solid #ccc"}">${x[4] ? "✓" : ""}</b><span style="flex:1${x[4] ? ";color:#888;text-decoration:line-through" : ""}">${esc(x[1])}<small style="display:block;color:#888;text-decoration:none">${esc(x[2])}</small></span>${x[4] ? "" : `<span style="color:#b8304b;font-size:13px">Set up ›</span>`}</a>`).join("")}</div></div>`;
 }

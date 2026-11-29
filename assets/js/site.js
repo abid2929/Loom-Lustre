@@ -3,6 +3,8 @@
   'use strict';
   var B = (window.LL && LL.base) || '/', CUR = (window.LL && LL.cur) || '৳';
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  // an online photo that fails to load shows the neat placeholder instead of a broken image
+  document.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'IMG' && /^https?:/.test(t.src) && t.src.indexOf(location.host) < 0 && !t.dataset.fb) { t.dataset.fb = 1; t.removeAttribute('srcset'); t.src = B + 'assets/img/placeholder.svg'; } }, true);
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var money = function (n) { return CUR + Number(n || 0).toLocaleString('en-US'); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -70,20 +72,60 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !bagd.hidden) bagClose(); });
   }
-  /* login page: phone number kept on this device; shows orders placed from here */
+  /* login page (v1.9.2): mobile number + SMS code. With no SMS gateway set up, the number is kept on this device only. */
   var lg = $('#llLogin');
   if (lg) {
     var me = {}; try { me = JSON.parse(localStorage.getItem('ll_me') || '{}') || {}; } catch (e) {}
-    var showMe = function () {
-      var ol = load('ll_orders').concat(load('ll_demo_orders')), box = $('#llMe');
-      lg.hidden = !!me.phone; box.hidden = !me.phone; if (!me.phone) return;
+    var otpF = $('#llOtp'), box = $('#llMe'), srv = null, otpPh = '', timer = 0;
+    var post = function (a, body) { return fetch(B + 'api/' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); }); };
+    var stat = function (s) { return '<span class="st st-' + esc(String(s).toLowerCase().replace(/\W+/g, '')) + '">' + esc(s) + '</span>'; };
+    var drawSrv = function () {
+      lg.hidden = true; otpF.hidden = true; box.hidden = false;
+      $('[data-me-hi]', box).textContent = srv.name ? 'Hello, ' + srv.name + '!' : 'Hello!';
+      $('[data-me-ph]', box).textContent = srv.phone;
+      $('[data-me-prof]', box).hidden = false; $('[data-me-addr]', box).hidden = false;
+      var pf = $('[data-prof-f]', box).elements; pf['name'].value = srv.name || ''; pf['email'].value = srv.email || '';
+      $('[data-me-o]', box).innerHTML = srv.orders.length ? srv.orders.map(function (o) { return '<a href="' + esc(o.url) + '"><img src="' + esc(o.img) + '" alt="" width="44" height="55" loading="lazy"><b>' + esc(o.code) + '</b><small>' + esc(o.date) + ' · ' + o.n + ' item' + (o.n > 1 ? 's' : '') + ' · ' + money(o.total) + '</small>' + stat(o.status) + '</a>'; }).join('') : '<p class="muted">No orders yet. Your orders will show here.</p>';
+      $('[data-addr-l]', box).innerHTML = srv.addr.length ? srv.addr.map(function (x) { return '<div><b>' + esc(x.label) + '</b><span>' + esc(x.name ? x.name + ', ' : '') + esc(x.address) + ' (' + (x.area === 'out' ? 'Outside Dhaka' : 'Inside Dhaka') + ')</span><button type="button" data-addr-del="' + x.id + '">Remove</button></div>'; }).join('') : '<p class="muted">No saved address yet.</p>';
+      save('ll_me', { name: srv.name || me.name, phone: srv.phone, address: (srv.addr[0] || {}).address || me.address, area: (srv.addr[0] || {}).area || me.area });
+    };
+    var showMe = function () {   // device-only mode
+      var ol = load('ll_orders').concat(load('ll_demo_orders'));
+      lg.hidden = !!me.phone; otpF.hidden = true; box.hidden = !me.phone; if (!me.phone) return;
       $('[data-me-ph]', box).textContent = me.phone;
       var mine = ol.filter(function (o) { return o.phone === me.phone; });
       $('[data-me-o]', box).innerHTML = mine.length ? mine.map(function (o) { return '<a href="' + B + 'track?code=' + encodeURIComponent(o.code) + '&phone=' + encodeURIComponent(o.phone) + '"><b>' + esc(o.code) + '</b><small>' + new Date(o.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (o.value ? ' · ' + money(o.value) : '') + '</small><span>Track</span></a>'; }).join('') : '<p class="muted">No orders from this phone yet. Orders you place on this device will show here.</p>';
     };
-    lg.addEventListener('submit', function (e) { e.preventDefault(); var ph = lg.phone.value.replace(/\D/g, '').replace(/^880/, '0'); if (!/^01[3-9]\d{8}$/.test(ph)) { lg.phone.classList.add('bad'); $('.err', lg).hidden = false; return; } me.phone = ph; save('ll_me', me); showMe(); });
-    var lo = $('[data-logout]'); if (lo) lo.addEventListener('click', function () { delete me.phone; save('ll_me', me); showMe(); });
-    showMe();
+    var cool = function () { var b = $('[data-otp-resend]', otpF), n = 45; b.disabled = true; clearInterval(timer); timer = setInterval(function () { n--; b.textContent = n > 0 ? 'Send the code again in ' + n + 's' : 'Send the code again'; if (n <= 0) { clearInterval(timer); b.disabled = false; } }, 1000); };
+    var send = function (ph, btn) {
+      btn.disabled = true;
+      return post('otp_send', { phone: ph }).then(function (j) {
+        btn.disabled = false;
+        if (!j.ok) { var er = $('.err', lg.hidden ? otpF : lg); er.textContent = j.error || 'Please try again.'; er.hidden = false; return; }
+        if (j.mode === 'device') { me.phone = ph; save('ll_me', me); showMe(); return; }
+        otpPh = ph; lg.hidden = true; otpF.hidden = false; $('[data-otp-ph]', otpF).textContent = ph; $('.err', otpF).hidden = true; otpF.code.value = ''; otpF.code.focus(); cool();
+      }).catch(function () { btn.disabled = false; var er = $('.err', lg); er.textContent = 'Network problem. Please check your internet and try again.'; er.hidden = false; });
+    };
+    lg.addEventListener('submit', function (e) { e.preventDefault(); var ph = lg.phone.value.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '').replace(/^880/, '0'); $('.err', lg).hidden = true; if (!/^01[3-9]\d{8}$/.test(ph)) { lg.phone.classList.add('bad'); $('.err', lg).textContent = 'Please enter a valid 11 digit mobile number (01XXXXXXXXX).'; $('.err', lg).hidden = false; return; } lg.phone.classList.remove('bad'); send(ph, $('button', lg)); });
+    otpF.addEventListener('submit', function (e) {
+      e.preventDefault(); var c = otpF.code.value.replace(/\D/g, ''), er = $('.err', otpF), b = $('.btn', otpF);
+      if (c.length !== 6) { er.textContent = 'Please type the 6 digit code from the SMS.'; er.hidden = false; return; }
+      b.disabled = true;
+      post('otp_verify', { phone: otpPh, code: c }).then(function (j) { b.disabled = false; if (!j.ok) { er.textContent = j.error; er.hidden = false; return; } srv = j.me; drawSrv(); }).catch(function () { b.disabled = false; er.textContent = 'Network problem. Please try again.'; er.hidden = false; });
+    });
+    otpF.code.addEventListener('input', function () { if (otpF.code.value.replace(/\D/g, '').length === 6) otpF.requestSubmit ? otpF.requestSubmit() : otpF.submit(); });
+    $('[data-otp-back]', otpF).addEventListener('click', function () { otpF.hidden = true; lg.hidden = false; lg.phone.focus(); });
+    $('[data-otp-resend]', otpF).addEventListener('click', function () { send(otpPh, this); });
+    $('[data-logout]', box).addEventListener('click', function () { if (srv) { post('me_logout').then(function () { srv = null; delete me.phone; save('ll_me', me); location.reload(); }); return; } delete me.phone; save('ll_me', me); showMe(); });
+    $('[data-prof-f]', box).addEventListener('submit', function (e) { e.preventDefault(); var f = this.elements; post('me_save', { name: f['name'].value, email: f['email'].value }).then(function (j) { if (j.ok) { srv = j.me; drawSrv(); toast('Saved'); } else toast(j.error || 'Please try again'); }); });
+    $('[data-addr-f]', box).addEventListener('submit', function (e) { e.preventDefault(); var f = this, er = $('.err', f); er.hidden = true; post('me_addr', { label: f.elements['label'].value, name: f.elements['name'].value, address: f.elements['address'].value, area: (f.querySelector('[name=area]:checked') || {}).value }).then(function (j) { if (!j.ok) { er.textContent = j.error; er.hidden = false; return; } srv = j.me; f.reset(); f.parentNode.open = false; drawSrv(); toast('Address saved'); }); });
+    box.addEventListener('click', function (e) { var d = e.target.closest('[data-addr-del]'); if (!d) return; post('me_addr', { del: +d.getAttribute('data-addr-del') }).then(function (j) { if (j.ok) { srv = j.me; drawSrv(); } }); });
+    if (LL.demo) showMe();
+    else fetch(B + 'api/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.in) { srv = j.me; drawSrv(); return; }
+      if (j.otp) { $('[data-lg-note]', lg).textContent = 'We will send a 6 digit code by SMS to log you in. No password needed.'; me.phone && delete me.phone; lg.hidden = false; box.hidden = true; return; }
+      showMe();
+    }).catch(showMe);
   }
   /* product page: delivery location + recently viewed */
   $$('[data-dl]').forEach(function (b) { b.addEventListener('click', function () { $$('[data-dl]').forEach(function (x) { x.classList.toggle('on', x === b); }); $$('[data-dl-t]').forEach(function (t) { t.hidden = t.getAttribute('data-dl-t') !== b.getAttribute('data-dl'); }); }); });
@@ -272,6 +314,48 @@
     });
   }
 
+  /* ---------- photo zoom (v1.9.1): hover zoom on PC, full-screen viewer with swipe + tap zoom everywhere ---------- */
+  (function () {
+    var main = $('#gMain'); if (!main) return;
+    var box = main.parentNode;
+    var list = function () { var t = $$('.g-thumbs button').map(function (b) { return b.getAttribute('data-img'); }); return t.length ? t : [main.getAttribute('src')]; };
+    var cur = function () { var L = list(), s = main.getAttribute('src'); var i = L.indexOf(s); return i < 0 ? 0 : i; };
+    var show = function (i) { var L = list(); i = (i + L.length) % L.length; main.src = L[i]; main.removeAttribute('srcset'); $$('.g-thumbs button').forEach(function (x, k) { x.classList.toggle('on', k === i); }); return i; };
+    box.classList.add('zoomable');
+    if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      box.addEventListener('mousemove', function (e) { var r = box.getBoundingClientRect(); main.style.transformOrigin = ((e.clientX - r.left) / r.width * 100) + '% ' + ((e.clientY - r.top) / r.height * 100) + '%'; main.style.transform = 'scale(2)'; });
+      box.addEventListener('mouseleave', function () { main.style.transform = ''; });
+    }
+    var sx = 0, sy = 0;
+    box.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5 && list().length > 1) { box.dataset.swiped = '1'; show(cur() + (dx < 0 ? 1 : -1)); setTimeout(function () { box.dataset.swiped = ''; }, 350); } });
+    var lb = null, li = 0, z = 1, px = 0, py = 0;
+    function paint() { var im = $('.lb-img', lb); im.style.transform = 'translate(' + px + 'px,' + py + 'px) scale(' + z + ')'; lb.classList.toggle('zoomed', z > 1); }
+    function go(i) { var L = list(); li = (i + L.length) % L.length; z = 1; px = py = 0; $('.lb-img', lb).src = L[li]; $('.lb-n', lb).textContent = (li + 1) + ' / ' + L.length; paint(); }
+    function close() { if (!lb) return; lb.parentNode.removeChild(lb); lb = null; document.documentElement.style.overflow = ''; show(li); }
+    function open() {
+      if (box.dataset.swiped) return;
+      var L = list();
+      lb = document.createElement('div'); lb.className = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Photo viewer');
+      lb.innerHTML = '<button class="lb-x" aria-label="Close">✕</button><span class="lb-n"></span>' + (L.length > 1 ? '<button class="lb-p" aria-label="Previous photo">‹</button><button class="lb-nx" aria-label="Next photo">›</button>' : '') + '<div class="lb-s"><img class="lb-img" alt=""></div><small class="lb-h">Tap to zoom · swipe for more</small>';
+      document.body.appendChild(lb); document.documentElement.style.overflow = 'hidden';
+      go(cur());
+      $('.lb-x', lb).onclick = close;
+      if (L.length > 1) { $('.lb-p', lb).onclick = function () { go(li - 1); }; $('.lb-nx', lb).onclick = function () { go(li + 1); }; }
+      var stage = $('.lb-s', lb), down = null, moved = false;
+      stage.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, px: px, py: py }; moved = false; try { stage.setPointerCapture(e.pointerId); } catch (er) {} });
+      stage.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 8) moved = true; if (z > 1) { px = down.px + dx; py = down.py + dy; paint(); } });
+      stage.addEventListener('pointerup', function (e) {
+        if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+        if (z === 1 && moved && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && list().length > 1) { go(li + (dx < 0 ? 1 : -1)); return; }
+        if (z === 1 && moved && dy > 90 && Math.abs(dy) > Math.abs(dx)) { close(); return; }
+        if (!moved) { if (z > 1) { z = 1; px = py = 0; } else { var r = stage.getBoundingClientRect(); z = 2.5; px = (r.width / 2 - (e.clientX - r.left)) * 1.5; py = (r.height / 2 - (e.clientY - r.top)) * 1.5; } paint(); }
+      });
+    }
+    box.addEventListener('click', function (e) { if (e.target.closest('a,button')) return; open(); });
+    document.addEventListener('keydown', function (e) { if (!lb) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(li + 1); if (e.key === 'ArrowLeft') go(li - 1); });
+  })();
+
   /* ---------- bag page ---------- */
   function lineHtml(it, p, i) {
     return '<div class="ci"><a href="' + p.url + '"><img src="' + esc(p.img) + '" alt="" width="96" height="96"></a>' +
@@ -358,7 +442,7 @@
     var cpb = $('#cpBtn'); if (cpb) cpb.addEventListener('click', function () { cpCheck($('#cpIn').value); });
     try { var pc = sessionStorage.getItem('ll_cp'); if (pc && $('#cpIn')) { $('#cpIn').value = pc; setTimeout(function () { cpCheck(pc, true); }, 600); } } catch (e) {}
     var trxBox = $('#trxBox');
-    function payT() { var v = (co.querySelector('[name=payment]:checked') || {}).value; if (trxBox) trxBox.hidden = !v || v === 'cod'; }
+    function payT() { var v = (co.querySelector('[name=payment]:checked') || {}).value; if (trxBox) trxBox.hidden = !v || v === 'cod' || v === 'online'; var cb = $('#coBtn'); if (cb) cb.textContent = v === 'online' ? 'Continue to payment' : 'Confirm order'; }
     $$('[name=payment]', co).forEach(function (r) { r.addEventListener('change', payT); }); payT();
     joinCart().then(function (d) {
       data = d;
@@ -370,6 +454,20 @@
     });
     $$('[name=area]', co).forEach(function (r) { r.addEventListener('change', totals); });
     try { var saved = JSON.parse(localStorage.getItem('ll_me') || '{}'); ['name', 'phone', 'address'].forEach(function (k) { if (saved[k]) co.elements[k].value = saved[k]; }); if (saved.area) { var ra = co.querySelector('[name=area][value=' + saved.area + ']'); if (ra) ra.checked = true; } } catch (e) {}
+    // logged-in customer: fill from the account and offer saved addresses
+    if (!LL.demo) fetch(B + 'api/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.in) return; var m = j.me, f = co.elements;
+      if (m.name && !f['name'].value) f['name'].value = m.name;
+      if (!f.phone.value) f.phone.value = m.phone;
+      if (!m.addr.length) return;
+      var sv = $('#coSaved'); sv.hidden = false;
+      var pickA = function (x, btn) { f.address.value = x.address; if (x.name) f['name'].value = x.name; var ra = co.querySelector('[name=area][value=' + (x.area === 'out' ? 'out' : 'in') + ']'); if (ra) { ra.checked = true; ra.dispatchEvent(new Event('change', { bubbles: true })); } $$('button', sv).forEach(function (b) { b.classList.toggle('on', b === btn); }); };
+      $('div', sv).innerHTML = m.addr.map(function (x, i) { return '<button type="button" data-ai="' + i + '"><b>' + esc(x.label) + '</b><span>' + esc(x.address) + '</span></button>'; }).join('');
+      $$('button', sv).forEach(function (b) { b.addEventListener('click', function () { pickA(m.addr[+b.getAttribute('data-ai')], b); }); });
+      var hit = -1; m.addr.forEach(function (x, i) { if (hit < 0 && x.address === f.address.value) hit = i; });
+      if (!f.address.value || hit >= 0) pickA(m.addr[Math.max(0, hit)], $$('button', sv)[Math.max(0, hit)]);
+      if (!f['name'].value) f['name'].value = m.name || (m.addr[0] || {}).name || '';
+    }).catch(function () {});
     co.addEventListener('submit', function (e) {
       e.preventDefault();
       var er = $('#coErr'), btn = $('#coBtn'), f = co.elements, bad = [];
@@ -379,8 +477,8 @@
       if (!/^01[3-9]\d{8}$/.test(phone)) bad.push(f.phone);
       if (f.address.value.trim().length < 8) bad.push(f.address);
       var pay = (co.querySelector('[name=payment]:checked') || {}).value || 'cod';
-      if (pay !== 'cod' && f.trx.value.replace(/\W/g, '').length < 6) bad.push(f.trx);
-      if (bad.length) { bad.forEach(function (x) { x.classList.add('bad'); }); bad[0].focus(); er.textContent = 'Please fill in your name, a valid 11 digit mobile number and your full address' + (pay !== 'cod' ? ', and the Transaction ID.' : '.'); er.hidden = false; return; }
+      if (pay !== 'cod' && pay !== 'online' && f.trx.value.replace(/\W/g, '').length < 6) bad.push(f.trx);
+      if (bad.length) { bad.forEach(function (x) { x.classList.add('bad'); }); bad[0].focus(); er.textContent = 'Please fill in your name, a valid 11 digit mobile number and your full address' + (pay !== 'cod' && pay !== 'online' ? ', and the Transaction ID.' : '.'); er.hidden = false; return; }
       if (!data || !data.c.length) return;
       var body = { coupon: cpOk ? cpOk.code : '', name: f.name.value, phone: phone, address: f.address.value, area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
       save('ll_me', { name: body.name, phone: phone, address: body.address, area: body.area });

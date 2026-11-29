@@ -67,7 +67,7 @@ function ll_get(string $c) {
     if ($c === 'coupons') return ll_coupons(true);
     if ($c === 'site') {
         $sections = [];
-        foreach (LL_SECTIONS as $k => $label) { $x = ['k' => $k, 'label' => $label, 'on' => (int)(S("h_{$k}_on") === '1'), 't' => S("h_{$k}_t")]; if (array_key_exists("h_{$k}_s", defaults())) $x['s'] = S("h_{$k}_s"); $sections[] = $x; }
+        foreach (array_merge(array_intersect(ll_home_order(), array_keys(LL_SECTIONS)), array_diff(array_keys(LL_SECTIONS), ll_home_order())) as $k) { $label = LL_SECTIONS[$k]; $x = ['k' => $k, 'label' => $label, 'on' => (int)(S("h_{$k}_on") === '1'), 't' => S("h_{$k}_t")]; if (array_key_exists("h_{$k}_s", defaults())) $x['s'] = S("h_{$k}_s"); $sections[] = $x; }
         return [
             'store' => ['name' => S('shop_name'), 'tagline' => S('shop_sub'), 'phone' => S('phone'), 'whatsapp' => S('whatsapp'), 'email' => S('email'), 'address' => S('address'), 'facebook' => S('facebook'), 'hours' => S('hours'), 'map' => S('map')],
             'delivery' => ['inside' => (int)S('delivery_in'), 'outside' => (int)S('delivery_out'), 'free_over' => (int)S('free_over'), 'usd' => (float)(S('usd_rate') ?: 122), 'intl' => S('intl_note'), 'note' => S('delivery_note') !== '' ? S('delivery_note') : 'Inside Dhaka ' . S('delivery_time_in') . ', outside Dhaka ' . S('delivery_time_out') . '.'],
@@ -236,6 +236,7 @@ function ll_put(string $c, array $d): string {
         if (array_key_exists('about', $cm) && trim((string)$cm['about']) !== '') $set['about'] = ll_clean($cm['about'], 3000);
         if (array_key_exists('announce', $cm)) $set['announce_bar'] = ll_clean($cm['announce'], 200);
         if (isset($cm['deal'])) { $set['deal_id'] = preg_replace('/[^a-z0-9\-]/i', '', (string)($cm['deal']['id'] ?? '')); $set['deal_ends'] = ll_clean($cm['deal']['ends'] ?? '', 20); }
+        if (!empty($cm['sections'])) $set['h_order'] = implode(',', array_values(array_filter(array_map(fn($x) => (string)($x['k'] ?? ''), (array)$cm['sections']), fn($k) => isset(LL_SECTIONS[$k]))));
         foreach ((array)($cm['sections'] ?? []) as $x) { $k = (string)($x['k'] ?? ''); if (!isset(LL_SECTIONS[$k])) continue; $set["h_{$k}_on"] = empty($x['on']) ? '0' : '1'; if (($x['t'] ?? '') !== '') $set["h_{$k}_t"] = ll_clean($x['t'], 80); if (isset($x['s'])) $set["h_{$k}_s"] = ll_clean($x['s'], 200); }
         foreach (['title' => 'meta_title', 'desc' => 'meta_desc', 'keys' => 'meta_keywords', 'ga' => 'ga_id', 'gsv' => 'gsv'] as $a => $b) if (array_key_exists($a, $seo)) $set[$b] = ll_clean($seo[$a], 300);
         if (array_key_exists('id', $px)) $set['pixel_id'] = preg_replace('/\D/', '', (string)$px['id']);

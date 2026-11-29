@@ -182,6 +182,12 @@ $T = [
 $PER = ['lx-bags'=>14,'lx-jewellery'=>14,'lx-watches'=>14,'lx-bridal'=>12,'lx-gowns'=>16,'lx-heels'=>14,'lx-eyewear'=>24];
 $noColour = ['skincare','fragrance','body','makeup'];
 $adj = ['Classic','Signature','Essential','Premium','Everyday','Studio','Heritage','Luxe','Modern','Soft','Urban','Royal'];
+// photo IDs (Pexels, free licence) per product type: "Type: id,id,..." lines
+$PX = [];
+foreach (@file($argv[2] ?? __DIR__ . '/catalog-photos.txt') ?: [] as $ln) if (preg_match('~^([^:]+):\s*([\d,]+)~', $ln, $m)) $PX[trim($m[1])] = array_values(array_unique(array_filter(explode(',', $m[2]))));
+// types with no own photos borrow a close type's photos (from the other end of its list)
+$ALIAS = ['Analog Watch' => 'Automatic Watch', 'Chronograph Watch' => 'Digital Sports Watch', 'Block Heel Sandals' => 'Strappy Heels', 'Leather Sandals' => 'Flat Sandals', 'Leather Loafers' => 'Formal Oxford Shoes', 'Boys Panjabi Set' => 'Cotton Panjabi', 'Silk Panjabi' => 'Cotton Panjabi'];
+$pxUrl = fn($id) => 'https://images.pexels.com/photos/' . $id . '/pexels-photo-' . $id . '.jpeg?auto=compress&cs=tinysrgb&w=700&h=875&fit=crop';
 $fp = fopen($out, 'w');
 fputcsv($fp, ['sku','name','category','brand','price','mrp','stock','sizes','colours','material','occasion','pattern','images','short','description','tags']);
 $n = 0; $seen = [];
@@ -189,10 +195,12 @@ $round = fn($v) => (int)(round($v / 100) * 100 - 10);
 foreach ($T as $cat => $types) {
     foreach ($types as $t) {
         [$type, $brands, $lo, $hi, $sizes, $mats, $occs, $pats] = $t; $men = $t[8] ?? false;
+        $ids = $PX[$type] ?? (isset($ALIAS[$type]) ? array_reverse($PX[$ALIAS[$type]] ?? []) : []);
+        if (count($ids) < 3) { fwrite(STDERR, "skip (no photos): $type\n"); continue; }
         $k = $PER[$cat] ?? 12;
         for ($i = 0; $i < $k; $i++) {
             $brand = $brands[$i % count($brands)];
-            $col = in_array($cat, $noColour, true) ? '' : $C[mt_rand(0, count($C) - 1)];
+            $col = '';   // no colour in names: the photo decides the colour
             $mat = $mats[mt_rand(0, count($mats) - 1)]; $pat = $pats ? $pats[mt_rand(0, count($pats) - 1)] : '';
             $name = trim(($col ?: $adj[mt_rand(0, count($adj) - 1)]) . ' ' . ($pat && !in_array($pat, ['Solid','Classic','Minimal','Modern'], true) && mt_rand(0,1) ? $pat . ' ' : '') . $type);
             if (isset($seen[$brand . $name])) $name = $adj[mt_rand(0, count($adj) - 1)] . ' ' . $name;
@@ -203,8 +211,9 @@ foreach ($T as $cat => $types) {
             $short = $brand . ' ' . strtolower($type) . ($mat && stripos($type, $mat) === false ? ' in ' . strtolower($mat) : '') . ($col ? ', ' . strtolower($col) : '') . '.';
             $desc = $name . ' by ' . $brand . '. ' . ($mat && stripos($type, $mat) === false ? 'Made in ' . strtolower($mat) . '. ' : '') . 'Great for ' . strtolower($occ) . ' wear. Cash on delivery all over Bangladesh.';
             $tags = trim(($men ? '#men ' : '') . 'material:' . $mat . ' occasion:' . $occ . ($pat ? ' pattern:' . $pat : ''));
-            $n++;
-            fputcsv($fp, ['LL' . strtoupper(substr(preg_replace('~[^a-z]~', '', $cat), 0, 3)) . str_pad((string)$n, 5, '0', STR_PAD_LEFT), $name, $cat, $brand, $price, $mrp, mt_rand(5, 60), $sizes, $col, $mat, $occ, $pat, '', $short, $desc, $tags]);
+            $n++; $c = count($ids);
+            $imgs = implode(' | ', array_map($pxUrl, [$ids[$i % $c], $ids[($i + 5) % $c], $ids[($i + 10) % $c]]));
+            fputcsv($fp, ['LL' . strtoupper(substr(preg_replace('~[^a-z]~', '', $cat), 0, 3)) . str_pad((string)$n, 5, '0', STR_PAD_LEFT), $name, $cat, $brand, $price, $mrp, mt_rand(5, 60), $sizes, $col, $mat, $occ, $pat, $imgs, $short, $desc, $tags]);
         }
     }
 }
