@@ -3,6 +3,7 @@
 declare(strict_types=1);
 error_reporting(E_ALL & ~E_DEPRECATED);
 ini_set('display_errors', '0');
+require_once __DIR__ . '/brands.php';
 date_default_timezone_set('Asia/Dhaka');
 mb_internal_encoding('UTF-8');
 
@@ -111,7 +112,13 @@ function db(): PDO {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v17_more','1')");
         if (!$new && $pdo->query("SELECT 1 FROM categories WHERE slug='westernwear'")->fetchColumn()) { require_once __DIR__ . '/seed.php'; ll_seed_v17($pdo); }
     }
-    if ($new) { require_once __DIR__ . '/seed.php'; ll_seed($pdo); $pdo->exec('INSERT OR IGNORE INTO col_items(collection_id, product_id) SELECT collection_id, id FROM products WHERE collection_id > 0'); }
+    // v1.9: multi-brand store. Demo products get fitting brand names (text only); about 1 in 4 keeps the house label.
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v18_brands'")->fetchColumn()) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v18_brands','1')");
+        require_once __DIR__ . '/brands.php'; ll_assign_brands($pdo);
+        $pdo->exec("UPDATE settings SET v='Iconic Styles, Unreal Savings' WHERE k='h_spot_t' AND lower(v)='in the spotlight'");
+    }
+    if ($new) { require_once __DIR__ . '/seed.php'; ll_seed($pdo); $pdo->exec('INSERT OR IGNORE INTO col_items(collection_id, product_id) SELECT collection_id, id FROM products WHERE collection_id > 0'); require_once __DIR__ . '/brands.php'; ll_assign_brands($pdo); }
     return $pdo;
 }
 

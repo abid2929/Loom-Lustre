@@ -1,0 +1,78 @@
+<?php
+/* Brands sold at Loom & Lustre (multi-brand store). Names are shown as plain text wordmarks only (no logos).
+   [name, origin: bd|intl|luxe|house, wordmark style 1-6, short line for spotlight cards] */
+const LL_BRANDS = [
+    ['Loom & Lustre', 'house', 2, 'Our own label'],
+    // international
+    ['Nike', 'intl', 1, 'High-performance picks'], ['Adidas', 'intl', 1, 'Timeless sportswear'], ['Puma', 'intl', 1, 'Bestselling activewear'],
+    ['Reebok', 'intl', 1, 'Train in style'], ['Skechers', 'intl', 1, 'Comfort all day'], ['New Balance', 'intl', 4, 'Classic runners'],
+    ['Converse', 'intl', 4, 'Canvas icons'], ['Under Armour', 'intl', 1, 'Gym-ready gear'], ['Levi\'s', 'intl', 1, 'Denim that lasts'],
+    ['H&M', 'intl', 3, 'On-trend outfits'], ['Zara', 'intl', 2, 'Runway to everyday'], ['Mango', 'intl', 4, 'Chic city styles'],
+    ['Forever 21', 'intl', 4, 'Trendiest global styles'], ['Tommy Hilfiger', 'intl', 4, 'Preppy classics'], ['Lacoste', 'intl', 4, 'Polo perfection'],
+    ['U.S. Polo Assn.', 'intl', 2, 'Comfort-first styles'], ['Uniqlo', 'intl', 1, 'Everyday essentials'], ['Charles & Keith', 'intl', 2, 'Bags and heels'],
+    ['Aldo', 'intl', 1, 'Shoes for every step'], ['Steve Madden', 'intl', 4, 'Bold footwear'], ['Casio', 'intl', 1, 'Smart timekeepers'],
+    ['Fossil', 'intl', 4, 'Watches and leather'], ['Daniel Wellington', 'intl', 2, 'Minimal watches'], ['Ray-Ban', 'intl', 3, 'Iconic shades'],
+    ['Fastrack', 'intl', 1, 'Youth eyewear'], ['Maybelline', 'intl', 4, 'Makeup must-haves'], ['L\'Oréal Paris', 'intl', 2, 'Beauty bestsellers'],
+    ['MAC', 'intl', 1, 'Pro makeup'], ['The Body Shop', 'intl', 4, 'Natural care'], ['Nivea', 'intl', 1, 'Everyday skincare'],
+    ['Lakmé', 'intl', 2, 'Glam on the go'], ['Huda Beauty', 'intl', 4, 'Statement looks'],
+    ['JBL', 'intl', 1, 'Big sound'], ['Sony', 'intl', 1, 'Studio-grade audio'], ['Anker', 'intl', 1, 'Fast charging'], ['Baseus', 'intl', 4, 'Smart accessories'],
+    ['Xiaomi', 'intl', 1, 'Gadgets for all'], ['boAt', 'intl', 3, 'Bass that hits'], ['Oraimo', 'intl', 4, 'Power and sound'],
+    // Bangladesh
+    ['Aarong', 'bd', 2, 'Handcrafted in Bangladesh'], ['Yellow', 'bd', 1, 'Smart casuals'], ['Ecstasy', 'bd', 4, 'Urban menswear'],
+    ['Richman', 'bd', 2, 'Sharp formals'], ['Infinity', 'bd', 4, 'Fashion for all'], ['Sailor', 'bd', 1, 'Family fashion'],
+    ['Le Reve', 'bd', 3, 'Contemporary looks'], ['Cats Eye', 'bd', 4, 'Since 1980'], ['Dorjibari', 'bd', 2, 'Festive wear'],
+    ['Sara Lifestyle', 'bd', 2, 'Ethnic and western'], ['Rang Bangladesh', 'bd', 3, 'Colours of Bengal'], ['Kay Kraft', 'bd', 2, 'Deshi crafts'],
+    ['Anjan\'s', 'bd', 3, 'Festive favourites'], ['Twelve', 'bd', 1, 'Fresh basics'], ['Easy Fashion', 'bd', 4, 'Affordable style'],
+    ['Bata', 'bd', 1, 'Shoes for everyone'], ['Apex', 'bd', 1, 'Footwear and bags'], ['Bay Emporium', 'bd', 2, 'Leather footwear'],
+    ['Lotto', 'bd', 1, 'Sports footwear'], ['Otobi', 'bd', 2, 'Home and living'], ['Hatil', 'bd', 1, 'Modern furniture'], ['Jatra', 'bd', 3, 'Deshi decor'],
+    // luxe
+    ['Gucci', 'luxe', 2, 'Italian luxury'], ['Michael Kors', 'luxe', 4, 'Jet-set glamour'], ['Coach', 'luxe', 2, 'New York leather'],
+    ['Prada', 'luxe', 1, 'Milan icons'], ['Swarovski', 'luxe', 4, 'Crystal sparkle'], ['Tissot', 'luxe', 2, 'Swiss watches'], ['Rado', 'luxe', 1, 'Masters of materials'],
+];
+/* Which brands fit each category (used to label the demo catalogue and for the mega menu). */
+const LL_CAT_BRANDS = [
+    'westernwear' => ['H&M', 'Zara', 'Mango', 'Forever 21', 'Yellow', 'Le Reve', 'Loom & Lustre'],
+    'ethnic' => ['Aarong', 'Sara Lifestyle', 'Rang Bangladesh', 'Kay Kraft', 'Anjan\'s', 'Dorjibari', 'Loom & Lustre'],
+    'men' => ['Richman', 'Infinity', 'Ecstasy', 'Tommy Hilfiger', 'U.S. Polo Assn.', 'Levi\'s', 'Lacoste', 'Cats Eye'],
+    'kids' => ['Sailor', 'H&M', 'Yellow', 'Aarong', 'Twelve'],
+    'footwear' => ['Bata', 'Apex', 'Aldo', 'Charles & Keith', 'Steve Madden', 'Bay Emporium'],
+    'sneakers' => ['Nike', 'Adidas', 'Puma', 'Skechers', 'New Balance', 'Converse'],
+    'activewear' => ['Nike', 'Adidas', 'Puma', 'Under Armour', 'Reebok'],
+    'bags' => ['Charles & Keith', 'Aldo', 'Apex', 'Mango', 'Bata'],
+    'jewellery' => ['Aarong', 'Kay Kraft', 'Sara Lifestyle', 'Loom & Lustre'],
+    'watches' => ['Casio', 'Fossil', 'Daniel Wellington'],
+    'eyewear' => ['Ray-Ban', 'Fastrack'],
+    'home' => ['Otobi', 'Hatil', 'Jatra', 'Aarong'],
+    'lips' => ['Maybelline', 'MAC', 'Huda Beauty', 'Lakmé'], 'makeup' => ['Maybelline', 'L\'Oréal Paris', 'MAC', 'Huda Beauty', 'Lakmé'],
+    'skincare' => ['Nivea', 'The Body Shop', 'L\'Oréal Paris'], 'nails' => ['Maybelline', 'Lakmé'], 'body' => ['The Body Shop', 'Nivea'], 'fragrance' => ['The Body Shop'],
+    'tech' => ['JBL', 'Sony', 'Anker', 'Baseus', 'Xiaomi', 'boAt', 'Oraimo'],
+    'lx-bags' => ['Gucci', 'Michael Kors', 'Coach', 'Prada'], 'lx-watches' => ['Tissot', 'Rado', 'Michael Kors'], 'lx-jewellery' => ['Swarovski'],
+    'lx-eyewear' => ['Prada', 'Gucci'], 'lx-heels' => ['Michael Kors', 'Gucci'],
+];
+function brand_slug(string $n): string { return trim(preg_replace('~[^a-z0-9]+~', '-', strtolower(str_replace(['&', '\'', 'é'], ['and', '', 'e'], $n))), '-'); }
+function ll_brands(): array { static $m = null; if ($m === null) { $m = []; foreach (LL_BRANDS as [$n, $o, $s, $l]) $m[brand_slug($n)] = ['name' => $n, 'origin' => $o, 'style' => $s, 'line' => $l, 'slug' => brand_slug($n)]; } return $m; }
+function brand_by_name(string $n): array { return ll_brands()[brand_slug($n)] ?? ['name' => $n, 'origin' => 'intl', 'style' => 1, 'line' => '', 'slug' => brand_slug($n)]; }
+/** Brand wordmark in our own fonts (text only, no logo). */
+function brand_mark_txt(string $n, string $cls = ''): string { $b = brand_by_name($n); return '<span class="bw bw' . $b['style'] . ($cls ? ' ' . $cls : '') . '">' . e($b['name']) . '</span>'; }
+/** Brands in stock for the current store, with product count, best discount and a cover photo. */
+function ll_brand_stats(): array {
+    static $c = []; $k = ll_lux() ? 'l' : 'f'; if (isset($c[$k])) return $c[$k];
+    $out = [];
+    foreach (q("p.brand<>''", [], 'p.featured DESC, p.sold DESC, p.id') as $p) {
+        $s = brand_slug($p['brand']); $o = $p['old_price'] > $p['price'] ? (int)round(100 - $p['price'] * 100 / $p['old_price']) : 0;
+        if (!isset($out[$s])) $out[$s] = brand_by_name($p['brand']) + ['n' => 0, 'off' => 0, 'img' => p_image($p), 'imgs' => []];
+        $out[$s]['n']++; $out[$s]['off'] = max($out[$s]['off'], $o); if (count($out[$s]['imgs']) < 4) $out[$s]['imgs'][] = p_image($p);
+    }
+    return $c[$k] = $out;
+}
+/** Give demo products (house label) a fitting brand from LL_CAT_BRANDS. Runs once (v18_brands). */
+function ll_assign_brands(PDO $pdo): void {
+    $rows = $pdo->query("SELECT p.id, c.slug FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.brand IN ('', 'Loom & Lustre', 'Loom & Lustre Luxe') ORDER BY p.id")->fetchAll();
+    $i = []; $up = $pdo->prepare('UPDATE products SET brand=? WHERE id=?');
+    foreach ($rows as $r) {
+        $s = (string)$r['slug']; $list = LL_CAT_BRANDS[$s] ?? null; if (!$list) continue;
+        $n = $i[$s] = ($i[$s] ?? -1) + 1;
+        if (strpos($s, 'lx-') !== 0 && $n % 4 === 3) continue;   // keep some own-label pieces
+        $up->execute([$list[$n % count($list)], $r['id']]);
+    }
+}
