@@ -1750,3 +1750,5 @@ body.lxm .sugg{background:#161616;box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 0 1p
 @media(min-width:1001px) and (max-width:1200px){.hdr-in .brand img{height:46px}.hdr-in .brand-t b{font-size:26px}.hdr-in .brand-t small{font-size:7px;letter-spacing:.3em}.hdr-in .search{min-width:110px}.hdr-act .icon-btn span{font-size:12px}}
 @media(min-width:1001px) and (max-width:1200px){.hdr-in{padding-left:18px!important;padding-right:18px!important}}
 @media(min-width:1001px) and (max-width:1080px){.hdr-in .search{min-width:72px}.hdr-in .brand-t small{display:none}}
+/* v1.9.1 phone: product grids never wider than the screen */
+.grid>*,.lxl-grid>*{min-width:0}.card-b h3,.card-b .card-cat{overflow-wrap:anywhere}
