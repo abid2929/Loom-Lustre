@@ -257,7 +257,7 @@ function page_foot(): void {
 <div class="bagd" id="bagd" hidden><div class="bagd-bg" data-bag-x></div><aside class="bagd-p" role="dialog" aria-modal="true" aria-label="Bag">
   <header><b>Bag <small data-bag-n></small></b><button type="button" data-bag-x aria-label="Close bag"><?= icon('close', 22) ?></button></header>
   <div class="bagd-l" data-bag-l></div>
-  <footer data-bag-f hidden><div class="row"><span>Subtotal</span><b data-bag-sub></b></div><small>Delivery charge is added at checkout. Cash on delivery available.</small><a class="btn block" href="<?= url('checkout') ?>">Proceed to Checkout</a><a class="link" href="<?= url('cart') ?>">View full bag</a></footer>
+  <footer data-bag-f hidden><div class="row"><span>Subtotal</span><b data-bag-sub></b></div><small>Delivery charge is added at checkout. Cash on delivery available.</small><a class="btn block" href="<?= url('checkout') ?>">Proceed to Checkout</a><a class="link" href="<?= url('cart') ?>">View full bag</a><div class="pdp-pay"><?= pay_badges() ?></div></footer>
 </aside></div>
 <button type="button" class="totop" id="totop" aria-label="Back to top" hidden onclick="scrollTo({top:0,behavior:'smooth'})"><?= icon('chev', 20) ?></button>
 <script>window.LL={base:<?= json_encode(base_url()) ?>,cur:<?= json_encode(S('currency'), JSON_UNESCAPED_UNICODE) ?>,demo:<?= defined('LL_DEMO') ? 'true' : 'false' ?>,wa:<?= json_encode(wa_link('')) ?>,usd:<?= json_encode((float)(S('usd_rate') ?: 122)) ?>};</script>

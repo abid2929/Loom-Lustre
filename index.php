@@ -724,6 +724,7 @@ case 'p':
         <li><?= icon('shield', 26) ?><span>100% original products</span></li>
       </ul>
       <a class="nk-perks-more" href="<?= url('about') ?>#delivery">Know more about delivery, payment and exchange <?= icon('chev', 14) ?></a>
+      <div class="pdp-pay"><b><?= icon('card', 16) ?>Payment options</b><?= pay_badges() ?></div>
       <h2 class="nk-pi-h">Product Information</h2>
       <div class="tabs nk-pi">
         <details open><summary><?= icon('tag', 20) ?><span><b>Product details</b><small>Material, fit, colours and sizes</small></span></summary><div><?= nl2br(e($p['description'])) ?><?php if ($shades || $sizes): ?><ul class="nk-spec"><?php if ($shades): ?><li><span>Colours</span><b><?= e(implode(', ', $shades)) ?></b></li><?php endif; ?><?php if ($sizes): ?><li><span>Sizes</span><b><?= e(implode(', ', $sizes)) ?></b></li><?php endif; ?><li><span>Category</span><b><?= e($p['cat_name']) ?></b></li><li><span>Product code</span><b>LL-<?= (int)$p['id'] ?></b></li></ul><?php endif; ?></div></details>
@@ -801,6 +802,7 @@ case 'cart':
       <?php if ((int)S('free_over') > 0): ?><p class="free-note" data-free data-over="<?= (int)S('free_over') ?>"></p><?php endif; ?>
       <a class="btn block" href="<?= url('checkout') ?>">Checkout</a>
       <a class="link" href="<?= url('shop') ?>">Continue shopping</a>
+      <div class="pdp-pay"><b><?= icon('card', 16) ?>Payment options</b><?= pay_badges() ?></div>
     </aside>
   </div>
 </div>

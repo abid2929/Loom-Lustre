@@ -1951,3 +1951,13 @@ body.lxm .payb-soon{border-left-color:#3a3436}body.lxm .payb-soon em{color:#e9e2
 /* Luxe: white accents instead of gold (owner Dec 3) */
 body.lxm{--gold:#ffffff;--gold-l:#ece6e2}
 body.lxm .nk-acc-lx .nk-acc-t small,body.lxm .nk-acc-lx i{color:#ece6e2}
+/* payment options row on product page, bag and cart */
+.pdp-pay{margin-top:14px;padding:12px 14px;border:1px solid var(--line,#e6dfdc);border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.pdp-pay>b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.pdp-pay .payb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pdp-pay .pb{height:26px;min-width:0;padding:0 9px;font-size:11px;border-radius:6px}
+.pdp-pay .payb-soon{margin:4px 0 0;padding:0;border:0;width:100%;gap:6px}
+.pdp-pay .payb-soon em{color:#9e1b34;width:100%}
+.summary .pdp-pay,[data-bag-f] .pdp-pay{border:0;padding:8px 0 0;align-items:flex-start}
+body.lxm .pdp-pay{border-color:#3a3436}body.lxm .pdp-pay .payb-soon em{color:#e9e2de}
+.pdp-pay .pb-mc{padding-left:30px!important}.pdp-pay .pb-mc::before{left:8px;width:12px;height:12px}.pdp-pay .pb-mc::after{left:15px;width:12px;height:12px;inset:auto auto auto 15px}
