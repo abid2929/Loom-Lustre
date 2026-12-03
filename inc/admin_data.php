@@ -71,7 +71,7 @@ function ll_get(string $c) {
         return [
             'store' => ['name' => S('shop_name'), 'tagline' => S('shop_sub'), 'phone' => S('phone'), 'whatsapp' => S('whatsapp'), 'wa_on' => (int)(S('wa_on') === '1'), 'email' => S('email'), 'address' => S('address'), 'facebook' => S('facebook'), 'hours' => S('hours'), 'map' => S('map')],
             'delivery' => ['inside' => (int)S('delivery_in'), 'outside' => (int)S('delivery_out'), 'free_over' => (int)S('free_over'), 'usd' => (float)(S('usd_rate') ?: 122), 'intl' => S('intl_note'), 'note' => S('delivery_note') !== '' ? S('delivery_note') : 'Inside Dhaka ' . S('delivery_time_in') . ', outside Dhaka ' . S('delivery_time_out') . '.'],
-            'payment' => ['cod' => (int)(S('cod_on') === '1'), 'bkash' => S('bkash_on') === '1' ? S('bkash_number') : '', 'nagad' => S('nagad_on') === '1' ? S('nagad_number') : '', 'note' => S('pay_note')],
+            'payment' => ['cod' => (int)(S('cod_on') === '1'), 'bkash' => S('bkash_on') === '1' ? S('bkash_number') : '', 'nagad' => S('nagad_on') === '1' ? S('nagad_number') : '', 'rocket' => S('rocket_on') === '1' ? S('rocket_number') : '', 'upay' => S('upay_on') === '1' ? S('upay_number') : '', 'note' => S('pay_note')],
             'cms' => ['ticker' => list_csv(str_replace('•', ',', S('announce'))), 'about' => S('about'), 'deal' => ['id' => S('deal_id'), 'ends' => S('deal_ends')], 'announce' => S('announce_bar'), 'sections' => $sections],
             'seo' => ['title' => S('meta_title'), 'desc' => S('meta_desc'), 'keys' => S('meta_keywords'), 'ga' => S('ga_id'), 'gsv' => S('gsv')],
             'pixel' => ['id' => S('pixel_id')],
@@ -230,7 +230,7 @@ function ll_put(string $c, array $d): string {
         if (array_key_exists('usd', $dl)) $set['usd_rate'] = (string)max(1, min(1000, round((float)$dl['usd'], 2)));
         if (array_key_exists('intl', $dl)) $set['intl_note'] = ll_clean($dl['intl'], 300);
         if (array_key_exists('cod', $py)) $set['cod_on'] = empty($py['cod']) ? '0' : '1';
-        foreach (['bkash', 'nagad'] as $m) if (array_key_exists($m, $py)) { $n = ll_clean($py[$m], 20); $set["{$m}_number"] = $n; $set["{$m}_on"] = $n === '' ? '0' : '1'; }
+        foreach (['bkash', 'nagad', 'rocket', 'upay'] as $m) if (array_key_exists($m, $py)) { $n = ll_clean($py[$m], 20); $set["{$m}_number"] = $n; $set["{$m}_on"] = $n === '' ? '0' : '1'; }
         if (array_key_exists('note', $py)) $set['pay_note'] = ll_clean($py['note'], 300);
         if (array_key_exists('ticker', $cm)) $set['announce'] = implode('  •  ', array_map(fn($t) => ll_clean($t, 120), array_filter((array)$cm['ticker'], 'strlen')));
         if (array_key_exists('about', $cm) && trim((string)$cm['about']) !== '') $set['about'] = ll_clean($cm['about'], 3000);

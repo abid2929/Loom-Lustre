@@ -829,15 +829,17 @@ case 'checkout':
       <fieldset class="area paym"><legend>Payment</legend>
         <?php $pm = []; $online = false;
         if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; $online = ll_ssl_ready(); }
-        $soon = !$online;   // keys not set yet: show the options greyed out so customers (and the owner) see what is coming
-        if (true) {
+        $man = array_values(array_filter(['bkash', 'nagad', 'rocket', 'upay'], fn($k) => S($k . '_on') === '1' && S($k . '_number') !== ''));
+        $soon = !$online;
+        if (S('cod_on') === '1') $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
+        if ($online) {
             $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
             $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay: type your number, get the code (OTP), confirm with your PIN. No Transaction ID needed.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
         }
-        if (S('cod_on') === '1') $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
-        foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $pm[] = [$k, PAYMENTS[$k] . ' Send Money', 'Send money to ' . S($k . '_number') . ' (' . S($k . '_type') . '), then type the Transaction ID.', 'phone', [$k]];
+        foreach ($man as $k) $pm[] = [$k, PAYMENTS[$k] . ' Payment', 'Send Money to ' . S($k . '_number') . ' (' . S($k . '_type') . ') from your ' . PAYMENTS[$k] . ' app or *dial code, then type the Transaction ID below.', 'phone', [$k]];
         if (!$pm) $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
-        if ($soon) { $pm = array_merge(array_slice($pm, 2), array_slice($pm, 0, 2)); }
+        if ($soon) $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
+        if ($soon && !$man) $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
         $first = true; foreach ($pm as [$k, $n, $d, $ic, $bd]): $off = $soon && $k === 'online'; ?>
         <label class="radio pmo<?= $off ? ' soon' : '' ?>"><input type="radio" name="payment" value="<?= $k ?>" <?= $first && !$off ? 'checked' : '' ?><?= $off ? ' disabled' : '' ?>><span class="pmo-in"><span class="pmo-h"><i class="pmo-ic"><?= icon($ic, 20) ?></i><b><?= e($n) ?><?= $off ? ' <em class="pmo-soon">Coming soon</em>' : '' ?></b><?= $bd ? pay_badges($bd) : '' ?></span><small><?= e($d) ?></small><?php if ($k === 'online' && $ic === 'card'): ?><span class="pmo-sec"><?= icon('shield', 14) ?>256-bit secure · card details never touch our website</span><?php endif; ?></span></label>
         <?php if (!$off) $first = false; endforeach; ?>

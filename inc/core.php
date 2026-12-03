@@ -178,7 +178,7 @@ function defaults(): array {
         // delivery
         'delivery_time_in' => '1 to 2 days', 'delivery_time_out' => '2 to 4 days',
         // payment
-        'cod_on' => '1', 'bkash_on' => '0', 'bkash_number' => '', 'bkash_type' => 'Personal', 'nagad_on' => '0', 'nagad_number' => '', 'nagad_type' => 'Personal',
+        'cod_on' => '1', 'bkash_on' => '0', 'bkash_number' => '', 'bkash_type' => 'Personal', 'nagad_on' => '0', 'nagad_number' => '', 'nagad_type' => 'Personal', 'rocket_on' => '0', 'rocket_number' => '', 'rocket_type' => 'Personal', 'upay_on' => '0', 'upay_number' => '', 'upay_type' => 'Personal',
         'pay_note' => 'Send the total amount, then write your Transaction ID below.',
         // courier
         'courier' => 'none', 'steadfast_key' => '', 'steadfast_secret' => '',
@@ -331,7 +331,7 @@ const ORDER_STATUS_EN = [
     'new' => 'Received', 'confirmed' => 'Confirmed', 'shipped' => 'On the way',
     'delivered' => 'Delivered', 'cancelled' => 'Cancelled', 'returned' => 'Returned',
 ];
-const PAYMENTS = ['cod' => 'Cash on delivery', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'online' => 'Online payment'];
+const PAYMENTS = ['cod' => 'Cash on delivery', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'rocket' => 'Rocket', 'upay' => 'Upay', 'online' => 'Online payment'];
 
 /* ---------- outside services (all optional, switched on from Admin > Site settings) ---------- */
 function http_call(string $method, string $url, array $headers = [], ?string $body = null, int $timeout = 12): array {

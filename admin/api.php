@@ -218,7 +218,7 @@ if ($a === 'order_add') {   // manual order (phone / Facebook)
   if (!$items) out(['error' => 'Add at least one product.'], 400);
   $ship = max(0, (int)($b['ship'] ?? 0)); $now = date('Y-m-d H:i:s');
   do { $code = 'LL' . random_int(100000, 999999); } while (find_order($code));
-  $pay = in_array($b['pay'] ?? '', ['cod', 'bkash', 'nagad'], true) ? $b['pay'] : 'cod';
+  $pay = in_array($b['pay'] ?? '', ['cod', 'bkash', 'nagad', 'rocket', 'upay'], true) ? $b['pay'] : 'cod';
   $pdo->prepare('INSERT INTO orders(code,name,phone,address,area,note,items,subtotal,delivery,total,status,ip,created,updated,payment,src,hist) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     ->execute([$code, ll_clean($b['name'], 80), $phone, ll_clean($b['address'] ?? ''), ($b['area'] ?? '') === 'out' ? 'out' : 'in', ll_clean($b['note'] ?? ''), json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $sub, $ship, $sub + $ship, 'new', client_ip(), $now, $now, $pay, ll_clean($b['src'] ?? 'manual', 20), '[]']);
   audit("added order $code"); out(['ok' => 1, 'no' => $code]);
