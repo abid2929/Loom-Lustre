@@ -217,7 +217,7 @@ ob_start(); ?>
     foreach (['westernwear' => ['Westernwear', ''], 'ethnic' => ['Indianwear', ''], 'men' => ['Men', ''], 'footwear' => ['Footwear', 'assets/img/p/fw-pink-stilettos.webp'], 'bags' => ['Bags', 'assets/img/p/bag-woven-tote.webp'], 'kids' => ['Kids', ''], 'activewear' => ['Activewear', ''], 'jewellery' => ['Jewellery', ''], 'sneakers' => ['Sneakers', ''], 'watches' => ['Watches', ''], 'eyewear' => ['Sunglasses', ''], 'home' => ['Home', '']] as $sl => [$nm, $im]):
         if (!isset($cby[$sl]) || ($offs[$sl]['n'] ?? 0) === 0) continue;
         $cut = 'assets/img/cut/' . $sl . '.webp';
-        if (is_file(LL_ROOT . '/' . $cut)): $hue = ['westernwear' => '#f6c9d8', 'ethnic' => '#f7d3b8', 'men' => '#cfdcef', 'footwear' => '#efd9cf', 'bags' => '#f3cfc9', 'kids' => '#d6e8f7', 'activewear' => '#d4ecdc', 'jewellery' => '#f4e3b8', 'sneakers' => '#e1dcf3', 'watches' => '#e6e1da', 'eyewear' => '#f3e0c8', 'home' => '#e4ebd5'][$sl] ?? '#f1dde3'; ?>
+        if (false && is_file(LL_ROOT . '/' . $cut)): $hue = ['westernwear' => '#f6c9d8', 'ethnic' => '#f7d3b8', 'men' => '#cfdcef', 'footwear' => '#efd9cf', 'bags' => '#f3cfc9', 'kids' => '#d6e8f7', 'activewear' => '#d4ecdc', 'jewellery' => '#f4e3b8', 'sneakers' => '#e1dcf3', 'watches' => '#e6e1da', 'eyewear' => '#f3e0c8', 'home' => '#e4ebd5'][$sl] ?? '#f1dde3'; ?>
     <a href="<?= url('c/' . $sl) ?>" class="ct" style="--c:<?= $hue ?>"><span class="ct-c"><img src="<?= e(url($cut)) ?>" alt="" width="360" height="520" loading="eager" decoding="async"></span><b><?= e($nm) ?></b></a>
     <?php else: $im = nk_tile_img($sl, ($im !== '' && is_file(LL_ROOT . '/' . $im)) ? $im : $cby[$sl]['image']); ?>
     <a href="<?= url('c/' . $sl) ?>"><span><?= nk_img($im, '', 300, 360, false, ' sizes="(max-width:860px) 80px, 125px"') ?></span><b><?= e($nm) ?></b></a>
@@ -664,7 +664,7 @@ case 'p':
     $rs = db()->prepare('SELECT * FROM reviews WHERE product_id=? AND approved=1 ORDER BY id DESC LIMIT 30'); $rs->execute([$p['id']]); $reviews = $rs->fetchAll();
     [$ravg, $rn] = review_stats()[(int)$p['id']] ?? [0, 0];
     $out = (int)$p['stock'] <= 0;
-    page_head($p['name'], $p['short'] ?: mb_substr($p['description'], 0, 150), img_url($imgs[0]), 'c/' . $p['cat_slug']);
+    $GLOBALS['ll_pdp'] = 1; page_head($p['name'], $p['short'] ?: mb_substr($p['description'], 0, 150), img_url($imgs[0]), 'c/' . $p['cat_slug']);
     $wa = !wa_on() ? (has_phone() ? 'tel:' . norm_phone(S('phone')) : url('contact')) : wa_link("Hi, I want to order:\n" . $p['name'] . "\nPrice: " . money($p['price']) . "\n" . (isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] . url('p/' . $p['slug']) : ''));
     ?>
 <div class="wrap pdp">
@@ -762,16 +762,12 @@ case 'p':
   <?php $sim = q('p.category_id=? AND p.id<>? AND ABS(p.price - ?) <= ?', [$p['category_id'], $p['id'], $p['price'], max(500, (int)($p['price'] * .6))], 'ABS(p.price - ' . (int)$p['price'] . ')', 8); if ($sim): ?>
   <section class="sec" id="similar"><?= section_head('Similar Products') ?><?= product_grid($sim, 'grid rail') ?></section>
   <?php endif; ?>
-  <?php $cav = array_values(array_filter(categories(), fn($c) => $c['slug'] !== $p['cat_slug'] && in_array($c['slug'], LL_DEPTS[nk_cur_dept('c/' . $p['cat_slug'])][2] ?? [], true))); if ($cav): ?>
-  <section class="sec nk-cav"><?= section_head('Customers Also Viewed') ?><div class="nk-cav-g"><?php foreach (array_slice($cav, 0, 4) as $c): $ci = nk_cat_imgs($c['slug'], 3); $cb = array_column(array_slice(nk_cat_brands([$c['slug']], 3), 0, 3), 0); ?><a href="<?= url('c/' . $c['slug']) ?>"><span><?php foreach ($ci as $k => $im): ?><?= nk_img($im, '', 200, 250) ?><?php endforeach; ?></span><b><?= e($c['name']) ?></b><small><?= e(implode(', ', $cb)) ?></small></a><?php endforeach; ?></div></section>
-  <?php endif; ?>
-  <?php $mb = $p['brand'] !== '' ? q('p.brand=? AND p.id<>?', [$p['brand'], $p['id']], 'p.sold DESC', 8) : []; if ($mb): ?>
+  <?php $seen = array_merge([(int)$p['id']], array_map(fn($x) => (int)$x['id'], $sim ?: [])); $mb = $p['brand'] !== '' ? array_values(array_filter(q('p.brand=? AND p.category_id=? AND p.id<>?', [$p['brand'], $p['category_id'], $p['id']], 'p.sold DESC', 16), fn($x) => !in_array((int)$x['id'], $seen, true))) : []; $mb = array_slice($mb, 0, 8); if (count($mb) < 3) $mb = []; if ($mb): ?>
   <section class="sec"><?= section_head('More from ' . $p['brand'], '', 'brand/' . $bsl) ?><?= product_grid($mb, 'grid rail') ?></section>
   <?php endif; ?>
-  <?php $rel = $p['brand'] !== '' ? q('p.category_id=? AND p.id<>? AND p.brand<>?', [$p['category_id'], $p['id'], $p['brand']], 'p.sold DESC', 8) : q('p.category_id=? AND p.id<>?', [$p['category_id'], $p['id']], 'p.sold DESC', 8); if ($rel): ?>
+  <?php $seen = array_merge($seen ?? [(int)$p['id']], array_map(fn($x) => (int)$x['id'], $mb ?: [])); $rel = $p['brand'] !== '' ? q('p.category_id=? AND p.id<>? AND p.brand<>?', [$p['category_id'], $p['id'], $p['brand']], 'p.sold DESC', 20) : q('p.category_id=? AND p.id<>?', [$p['category_id'], $p['id']], 'p.sold DESC', 20); $rel = array_slice(array_values(array_filter($rel, fn($x) => !in_array((int)$x['id'], $seen, true))), 0, 8); if ($rel): ?>
   <section class="sec"><?= section_head('More From ' . $p['cat_name'], '', 'c/' . $p['cat_slug']) ?><?= product_grid($rel, 'grid rail') ?></section>
   <?php endif; ?>
-  <section class="sec" id="recent" hidden><?= section_head('Recently Viewed') ?><div class="grid rail" data-recent></div></section>
   <?php if ($sizes): $shoe = ctype_digit((string)$sizes[0]); ?>
   <div class="szg" id="szg" hidden onclick="if(event.target===this)this.hidden=true"><div class="szg-p" role="dialog" aria-label="Size guide"><button type="button" class="szg-x" onclick="this.closest('.szg').hidden=true" aria-label="Close"><?= icon('close', 20) ?></button>
     <h3>Size Guide</h3>
