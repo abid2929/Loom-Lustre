@@ -827,12 +827,17 @@ case 'checkout':
       <label>Note (optional)<textarea name="note" rows="2" placeholder="Shade, gift wrap or delivery time"></textarea></label>
       <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <fieldset class="area paym"><legend>Payment</legend>
-        <?php $pm = []; if (S('cod_on') === '1') $pm['cod'] = ['Cash on delivery', 'Pay when you receive your order.'];
-        foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $pm[$k] = [PAYMENTS[$k], 'Send money to ' . S($k . '_number') . ' (' . S($k . '_type') . ')'];
-        if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; if (ll_ssl_ready()) $pm = ['online' => ['Pay online: bKash, Nagad, Rocket or card', 'Pay securely on the next page (SSLCommerz).']] + $pm; }
-        if (!$pm) $pm['cod'] = ['Cash on delivery', 'Pay when you receive your order.'];
-        $first = true; foreach ($pm as $k => [$n, $d]): ?>
-        <label class="radio"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span><b><?= e($n) ?></b><small><?= e($d) ?></small><?= $k === 'online' ? pay_badges(['visa', 'mc', 'amex', 'bkash', 'nagad', 'rocket']) : '' ?></span></label>
+        <?php $pm = []; $online = false;
+        if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; $online = ll_ssl_ready(); }
+        if ($online) {
+            $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
+            $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay: type your number, get the code (OTP), confirm with your PIN. No Transaction ID needed.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
+        }
+        if (S('cod_on') === '1') $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
+        foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $pm[] = [$k, PAYMENTS[$k] . ' Send Money', 'Send money to ' . S($k . '_number') . ' (' . S($k . '_type') . '), then type the Transaction ID.', 'phone', [$k]];
+        if (!$pm) $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
+        $first = true; foreach ($pm as [$k, $n, $d, $ic, $bd]): ?>
+        <label class="radio pmo"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span class="pmo-in"><span class="pmo-h"><i class="pmo-ic"><?= icon($ic, 20) ?></i><b><?= e($n) ?></b><?= $bd ? pay_badges($bd) : '' ?></span><small><?= e($d) ?></small><?php if ($k === 'online' && $ic === 'card'): ?><span class="pmo-sec"><?= icon('shield', 14) ?>256-bit secure · card details never touch our website</span><?php endif; ?></span></label>
         <?php $first = false; endforeach; ?>
       </fieldset>
       <div class="trx" id="trxBox" hidden><p><?= e(S('pay_note')) ?></p><label>Transaction ID<input name="trx" autocomplete="off" placeholder="e.g. 8N7A6XK2LM"></label></div>

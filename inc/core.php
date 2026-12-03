@@ -259,7 +259,7 @@ function unique_slug(string $table, string $base, int $ignoreId = 0): string {
 }
 function img_url(string $p): string {
     if ($p === '') return url('assets/img/placeholder.svg');
-    if (preg_match('~^https?://~', $p)) return $p;
+    if (preg_match('~^https?://~', $p)) return str_contains($p, 'images.pexels.com') ? str_replace(['&h=875&fit=crop', 'w=700'], ['', 'w=1000'], $p) : $p;   // whole photo, no centre crop (heads stay in)
     return url($p);
 }
 /** Small copy for cards: foo.webp -> foo-s.webp when it exists. */
@@ -270,7 +270,7 @@ function img_small(string $p): string {
         $s = preg_replace('~\.(jpe?g|png)$~i', '-s.webp', $p);
         if ($s !== $p && is_file(LL_ROOT . '/' . $s)) return url($s);
     }
-    return img_url($p);
+    $u = img_url($p); return str_contains($u, 'images.pexels.com') ? str_replace('w=1000', 'w=600', $u) : $u;
 }
 function p_images(array $p): array { $a = json_decode(($p['images'] ?? '') ?: '[]', true); return is_array($a) ? array_values(array_filter($a)) : []; }
 function p_image(array $p): string { return p_images($p)[0] ?? ''; }

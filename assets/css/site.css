@@ -1902,3 +1902,41 @@ body.lxm .sticky-buy{background:#0d0b0c;border-color:#2e2620}body.lxm .sticky-bu
 .ph-btn{display:block;width:100%;margin-top:10px;background:#9e1b34;color:#fff;font-size:10px;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:7px 0;border-radius:6px}
 @media(min-width:861px){.g-main{height:clamp(340px,calc(100vh - 200px),720px);min-height:0}.gallery .g-thumbs{max-height:clamp(340px,calc(100vh - 200px),720px)}.g-main img{object-fit:contain;background:var(--nude)}body.lxm .g-main img{background:#141012}}
 .paym label .payb{flex-direction:row;justify-content:flex-start;align-items:center}.paym label>span{align-items:flex-start;text-align:left}
+/* premium payment chips (v1.9.9) */
+.payb{gap:8px}
+.pb{justify-content:center;min-width:64px;height:40px;padding:0 12px;border:0;border-radius:8px;color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.03em;position:relative;overflow:hidden;box-shadow:0 6px 14px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.pb::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.28) 0 22%,transparent 23% 100%);opacity:.55;pointer-events:none}
+.pb-visa{background:linear-gradient(135deg,#1a1f71,#2b3bb3);color:#fff;font-size:16px;font-style:italic;font-weight:900;letter-spacing:.06em}
+.pb-mc{background:linear-gradient(135deg,#111,#2d2d2d);color:#fff;padding-left:36px;font-size:12px}
+.pb-mc::before{left:10px;width:16px;height:16px;background:#eb001b}.pb-mc::after{left:19px;width:16px;height:16px;top:50%;transform:translateY(-50%);border-radius:50%;background:#f79e1b;opacity:.9;mix-blend-mode:normal;inset:auto auto auto 19px}
+.pb-amex{background:linear-gradient(135deg,#1f6fb5,#2e8fdc);letter-spacing:.14em}
+.pb-nexus{background:linear-gradient(135deg,#0b6b3a,#13955a)}
+.pb-bkash{background:linear-gradient(135deg,#d6115f,#f0418a)}
+.pb-nagad{background:linear-gradient(135deg,#ec5a1c,#f7a21b)}
+.pb-rocket{background:linear-gradient(135deg,#6c2482,#9b3cb5)}
+.pb-upay{background:linear-gradient(135deg,#0b3f8f,#1a66d1)}
+.pb-cod{background:linear-gradient(135deg,#1f5f3f,#2f8a5c);color:#fff}.pb-cod svg{color:#fff}
+.paym .payb{margin-top:12px}.paym .pb{height:34px;min-width:58px;font-size:11.5px}.paym .pb-visa{font-size:14px}
+.ftr-pay .pb{height:34px}
+/* premium payment options (v1.9.9) */
+.paym{display:grid!important;grid-template-columns:1fr!important;gap:10px}
+.paym .pmo{display:flex;align-items:flex-start;gap:14px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s}
+.paym .pmo:hover{border-color:#d9c3c9}
+.paym .pmo:has(input:checked){border-color:#9e1b34;background:linear-gradient(180deg,#fff,#fdf6f7);box-shadow:0 10px 26px -18px rgba(158,27,52,.6)}
+.paym .pmo input{margin-top:12px;accent-color:#9e1b34;width:18px;height:18px;flex:none}
+.pmo-in{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;align-items:stretch}
+.pmo-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pmo-h b{font-size:15.5px;font-weight:600;margin-right:auto}
+.pmo-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#f6ecee;color:#9e1b34;font-style:normal;flex:none}
+.pmo-h .payb{margin:0;gap:6px}.pmo-h .pb{height:26px;min-width:44px;padding:0 8px;font-size:10px;border-radius:5px}.pmo-h .pb-visa{font-size:12px}.pmo-h .pb-mc{padding-left:28px;font-size:9.5px}.pmo-h .pb-mc::before{left:7px;width:12px;height:12px}.pmo-h .pb-mc::after{left:14px;width:12px;height:12px;inset:auto auto auto 14px}
+.pmo-in small{color:var(--ink3);font-size:13px;padding-left:48px}
+.pmo-sec{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#2c6e49;padding-left:48px}
+@media(max-width:600px){.pmo-h .payb{width:100%;padding-left:48px}.pmo-in small,.pmo-sec{padding-left:0}}
+body.lxm .paym .pmo{background:#141012;border-color:#2e2620}body.lxm .paym .pmo:has(input:checked){border-color:#e9d29a;background:#1b1611}body.lxm .pmo-ic{background:#2a2219;color:#e9d29a}body.lxm .pmo-h b{color:#f1dfb0}
+.paym .pmo span.pmo-in{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:6px}
+.paym .pmo span.pmo-h{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+.paym .pmo span.pmo-h .payb{display:flex;flex-direction:row;flex-wrap:wrap}
+.paym .pmo span.pmo-sec{display:inline-flex;flex-direction:row}
+.paym .pmo .pmo-h b{order:0}.paym .pmo .pmo-h .pmo-ic{order:-1}
+/* keep heads inside photos: crop from the top, not the centre (owner, Dec 3) */
+.card-img img,.nk-row img,.nk-spot img,.lx-row img,.lx-tiles img,.nk-cav img{object-position:50% 12%}
