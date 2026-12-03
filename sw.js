@@ -1,7 +1,7 @@
 /* Loom & Lustre service worker (v1.9.1): pages open fast and the shop still shows when the net is weak.
    Pages: network first (always fresh prices and stock), saved copy when offline.
    Photos, CSS, JS, fonts: saved after the first visit and served instantly. Admin and API are never cached. */
-const V = 'll-1.9.7', PAGES = V + '-pages', FILES = V + '-files';
+const V = 'll-1.9.8', PAGES = V + '-pages', FILES = V + '-files';
 const BASE = new URL('./', self.location).pathname;
 const OFFLINE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>No internet</title><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;background:#fffdfb;color:#2a1c20;text-align:center;padding:20px"><div><div style="font-size:44px">📶</div><h1 style="font-size:22px;margin:10px 0">No internet connection</h1><p style="color:#6b5a5e;margin:0 0 18px">Please check your data or Wi-Fi and try again.</p><button onclick="location.reload()" style="background:#9e1b34;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:15px">Try again</button></div>';
 

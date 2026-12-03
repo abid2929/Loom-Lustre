@@ -1900,3 +1900,5 @@ body.lxm .sticky-buy{background:#0d0b0c;border-color:#2e2620}body.lxm .sticky-bu
 .ph-top{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:11px;color:#9e1b34}.ph-top i{width:14px;height:3px;border-radius:2px;background:#e9b3c0}.ph-top b{font-family:var(--fh);font-size:14px}
 .ph-sc2 .ph-grid{margin-top:10px}.ph-sc2 .ph-grid i:nth-child(1){background:linear-gradient(160deg,#c9475f,#7d1a30)}.ph-sc2 .ph-grid i:nth-child(4){background:linear-gradient(160deg,#e9d29a,#b7924b)}
 .ph-btn{display:block;width:100%;margin-top:10px;background:#9e1b34;color:#fff;font-size:10px;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:7px 0;border-radius:6px}
+@media(min-width:861px){.g-main{height:clamp(340px,calc(100vh - 200px),720px);min-height:0}.gallery .g-thumbs{max-height:clamp(340px,calc(100vh - 200px),720px)}.g-main img{object-fit:contain;background:var(--nude)}body.lxm .g-main img{background:#141012}}
+.paym label .payb{flex-direction:row;justify-content:flex-start;align-items:center}.paym label>span{align-items:flex-start;text-align:left}

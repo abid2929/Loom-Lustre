@@ -131,7 +131,7 @@ const NAV = [
   ["categories", "Categories", "layers", "categories", "ক্যাটাগরি"], ["collections", "Collections", "book", "collections", "কালেকশন"], ["banners", "Banners", "image", "banners", "ব্যানার"], ["coupons", "Coupons", "tag", "banners", "কুপন"], ["cms", "Homepage", "cms", "cms", "হোমপেজ"],
   ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["sellers", "Sellers", "store", "customers", "সেলার আবেদন"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"], ["lock", "Site lock", "lock", "lock", "সাইট লক"]
 ];
-const SETTINGS = [["store", "Shop info", "store", "দোকানের তথ্য"], ["delivery", "Delivery charge", "truck", "ডেলিভারি চার্জ"], ["payment", "Payment (bKash/COD)", "pay", "পেমেন্ট"], ["courier", "Steadfast courier", "box", "স্টেডফাস্ট কুরিয়ার"], ["sms", "SMS alerts", "sms", "এসএমএস"], ["pixel", "Facebook Pixel", "target", "ফেসবুক পিক্সেল"], ["seo", "Google SEO", "globe", "গুগল এসইও"], ["security", "Password", "lock", "পাসওয়ার্ড"]];
+const SETTINGS = [["store", "Shop info", "store", "দোকানের তথ্য"], ["delivery", "Delivery charge", "truck", "ডেলিভারি চার্জ"], ["payment", "Payment (Card, bKash, COD)", "pay", "পেমেন্ট"], ["courier", "Steadfast courier", "box", "স্টেডফাস্ট কুরিয়ার"], ["sms", "SMS alerts", "sms", "এসএমএস"], ["pixel", "Facebook Pixel", "target", "ফেসবুক পিক্সেল"], ["seo", "Google SEO", "globe", "গুগল এসইও"], ["security", "Password", "lock", "পাসওয়ার্ড"]];
 const NL = (en, bn) => `<span class="nt notr">${en}<small>${bn}</small></span>`;
 function drawNav() {
   const pend = (DB.orders || []).filter(o => o.status === "pending").length;
@@ -139,7 +139,7 @@ function drawNav() {
   let h = NAV.filter(n => can(n[3])).map(n => `<a class="nv${route.split("/")[0] === n[0] || (n[0] === "products" && route.startsWith("product")) ? " on" : ""}" href="#${n[0]}">${ic(n[2])}${NL(n[1], n[4])}${n[0] === "orders" && pend ? `<span class="bd">${pend}</span>` : ""}</a>`).join("");
   if (can("settings") || true) {
     const open = route.startsWith("settings");
-    h += `<div class="grp${open ? " open" : ""}"><button class="nv${open ? " on" : ""}" onclick="this.parentNode.classList.toggle('open')">${ic("gear")}${NL("Settings", "সেটিংস")}<span class="chev">${ic("down", "width:15px;height:15px")}</span></button><div class="sub">${SETTINGS.filter(s => s[0] === "security" || can("settings")).map(s => `<a class="nv${route === "settings/" + s[0] ? " on" : ""}" href="#settings/${s[0]}">${ic(s[2], "width:16px;height:16px")}${NL(s[1], s[3])}</a>`).join("")}</div></div>`;
+    h += `<div class="grp${open ? " open" : ""}"><button class="nv${open ? " on" : ""}" onclick="this.parentNode.classList.toggle('open');this.parentNode.classList.toggle('tap')">${ic("gear")}${NL("Settings", "সেটিংস")}<span class="chev">${ic("down", "width:15px;height:15px")}</span></button><div class="sub">${SETTINGS.filter(s => s[0] === "security" || can("settings")).map(s => `<a class="nv${route === "settings/" + s[0] ? " on" : ""}" href="#settings/${s[0]}">${ic(s[2], "width:16px;height:16px")}${NL(s[1], s[3])}</a>`).join("")}</div></div>`;
   }
   h += `<a class="nv store" href="../" target="_blank">${ic("ext")}${NL("View shop", "দোকান দেখুন")}</a>`;
   $("#nav").innerHTML = h;

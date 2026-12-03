@@ -180,3 +180,5 @@ body:has(#login:not([hidden])) .tabbar{display:none!important}
 
 /* v1.9.3: setup checklist in two columns on PC */
 @media(min-width:900px){.setup-c .sl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}
+/* top menu: Settings list opens on hover/click only, never stuck open over the page */
+@media(min-width:961px){#nav .grp.open .sub{display:none}#nav .grp:hover .sub,#nav .grp:focus-within .sub,#nav .grp.tap .sub{display:block}#nav .grp .sub{left:0;right:auto}}
