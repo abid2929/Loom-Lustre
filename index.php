@@ -835,12 +835,12 @@ case 'checkout':
         $soon = !$online;
         if (S('cod_on') === '1') $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
         if ($online) {
-            $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
+            $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex']];
             $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay: type your number, get the code (OTP), confirm with your PIN. No Transaction ID needed.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
         }
         foreach ($man as $k) $pm[] = [$k, PAYMENTS[$k] . ' Payment', 'Send Money to ' . S($k . '_number') . ' (' . S($k . '_type') . ') from your ' . PAYMENTS[$k] . ' app or *dial code, then type the Transaction ID below.', 'phone', [$k]];
         if (!$pm) $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
-        if ($soon) $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
+        if ($soon) $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex']];
         if ($soon && !$man) $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
         $first = true; foreach ($pm as [$k, $n, $d, $ic, $bd]): $off = $soon && $k === 'online'; ?>
         <label class="radio pmo<?= $off ? ' soon' : '' ?>"><input type="radio" name="payment" value="<?= $k ?>" <?= $first && !$off ? 'checked' : '' ?><?= $off ? ' disabled' : '' ?>><span class="pmo-in"><span class="pmo-h"><i class="pmo-ic"><?= icon($ic, 20) ?></i><b><?= e($n) ?><?= $off ? ' <em class="pmo-soon">Coming soon</em>' : '' ?></b><?= $bd ? pay_badges($bd) : '' ?></span><small><?= e($d) ?></small><?php if ($k === 'online' && $ic === 'card'): ?><span class="pmo-sec"><?= icon('shield', 14) ?>256-bit secure · card details never touch our website</span><?php endif; ?></span></label>

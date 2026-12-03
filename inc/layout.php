@@ -115,13 +115,14 @@ function pay_badges(?array $only = null): string {
     if ($only === null) {
         $only = [];
         $online = false; if (S('online_on') === '1') { require_once LL_ROOT . '/inc/pay.php'; $online = function_exists('ll_ssl_ready') && ll_ssl_ready(); }
-        if ($online) $only = ['visa', 'mc', 'amex', 'nexus', 'bkash', 'nagad', 'rocket', 'upay'];
+        if ($online) $only = ['visa', 'mc', 'amex', 'bkash', 'nagad', 'rocket', 'upay'];
         else foreach (['bkash', 'nagad', 'rocket', 'upay'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $only[] = $k;
         if (S('cod_on') === '1' || !$only) $only[] = 'cod';
         if (!$online) $soon = array_intersect(['bkash', 'nagad', 'rocket', 'upay'], $only) ? ['visa', 'mc', 'amex'] : ['visa', 'mc', 'amex', 'bkash', 'nagad', 'rocket'];
     }
-    $h = '<span class="payb">'; foreach ($only as $k) if (isset($all[$k])) $h .= '<i class="pb pb-' . $k . '">' . ($k === 'cod' ? icon('cash', 13) : '') . e($all[$k]) . '</i>';
-    if (!empty($soon)) { $h .= '<span class="payb-soon"><em>' . (array_intersect(['bkash', 'nagad', 'rocket', 'upay'], $only) ? 'Cards coming soon' : 'Card &amp; mobile banking coming soon') . '</em>'; foreach ($soon as $k) $h .= '<i class="pb pb-' . $k . '">' . e($all[$k]) . '</i>'; $h .= '</span>'; }
+    $t = fn($k) => is_file(LL_ROOT . '/assets/img/pay/' . $k . '.svg') ? '<i class="pl pl-' . $k . '"><img src="' . url('assets/img/pay/' . $k . '.svg') . '" alt="' . e($all[$k]) . '" title="' . e($all[$k]) . '" loading="lazy" width="64" height="24"></i>' : '<i class="pl pl-t pl-' . $k . '">' . ($k === 'cod' ? icon('cash', 15) : '') . '<span>' . e($all[$k]) . '</span></i>';
+    $h = '<span class="payb">'; foreach ($only as $k) if (isset($all[$k])) $h .= $t($k);
+    if (!empty($soon)) { $h .= '<span class="payb-soon"><em>' . (array_intersect(['bkash', 'nagad', 'rocket', 'upay'], $only) ? 'Cards coming soon' : 'Card &amp; mobile banking coming soon') . '</em>'; foreach ($soon as $k) $h .= $t($k); $h .= '</span>'; }
     return $h . '</span>';
 }
 function brand_mark(): string {

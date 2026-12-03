@@ -1961,3 +1961,15 @@ body.lxm .nk-acc-lx .nk-acc-t small,body.lxm .nk-acc-lx i{color:#ece6e2}
 .summary .pdp-pay,[data-bag-f] .pdp-pay{border:0;padding:8px 0 0;align-items:flex-start}
 body.lxm .pdp-pay{border-color:#3a3436}body.lxm .pdp-pay .payb-soon em{color:#e9e2de}
 .pdp-pay .pb-mc{padding-left:30px!important}.pdp-pay .pb-mc::before{left:8px;width:12px;height:12px}.pdp-pay .pb-mc::after{left:15px;width:12px;height:12px;inset:auto auto auto 15px}
+/* payment logo tiles (owner reference Dec 3): real logos on white bordered tiles */
+.payb{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pl{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:76px;height:40px;background:#fff;border:1.5px solid #1f1b1c;border-radius:7px;font-style:normal;box-sizing:border-box;flex:none}
+.pl img{display:block;max-width:58px;max-height:24px;width:auto;height:auto}
+.pl-visa img{max-height:18px}.pl-amex img,.pl-nagad img,.pl-upay img{max-height:28px}.pl-bkash img{max-height:26px;max-width:62px}.pl-rocket img{max-height:27px}
+.pl-t{width:auto;padding:0 12px;color:#1f1b1c;font-size:12.5px;font-weight:600;white-space:nowrap}
+.pl-cod svg{color:#1f8a4c}
+.payb-soon .pl{opacity:.5;filter:grayscale(.3)}
+.pmo-h .payb{gap:6px}.pmo-h .pl{width:60px;height:32px;border-width:1px;border-radius:6px}.pmo-h .pl img{max-width:46px;max-height:19px}.pmo-h .pl-visa img{max-height:14px}
+.pdp-pay .pl{width:64px;height:34px;border-width:1px}.pdp-pay .pl img{max-width:50px;max-height:21px}.pdp-pay .pl-visa img{max-height:15px}.pdp-pay .pl-t{width:auto;font-size:11.5px}
+@media (max-width:640px){.ftr-pay .pl{width:64px;height:34px}.ftr-pay .pl img{max-width:50px;max-height:21px}}
+.pl-amex img{max-height:32px!important;max-width:40px}.pmo-h .pl-amex img,.pdp-pay .pl-amex img{max-height:26px!important}
