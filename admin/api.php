@@ -292,7 +292,7 @@ if ($a === 'setup_status') {   // first-time setup checklist on the dashboard (v
   $n = (int)$pdo->query('SELECT COUNT(*) FROM admins WHERE active=1')->fetchColumn();
   $own = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE ext_id='' OR ext_id IS NULL")->fetchColumn();
   out(['data' => [
-    ['shop', 'Shop phone, WhatsApp and address', 'দোকানের ফোন, হোয়াটসঅ্যাপ ও ঠিকানা', 'settings/store', S('phone') !== '' && S('whatsapp') !== '' && S('address') !== ''],
+    ['shop', 'Shop phone and address', 'দোকানের ফোন ও ঠিকানা', 'settings/store', S('phone') !== '' && S('address') !== ''],
     ['email', 'Email for new-order alerts', 'নতুন অর্ডারের ইমেইল', 'settings/store', S('notify_email') !== ''],
     ['delivery', 'Delivery charge inside / outside Dhaka', 'ডেলিভারি চার্জ', 'settings/delivery', S('delivery_in') !== '' && S('delivery_out') !== ''],
     ['pay', 'bKash / Nagad number or online payment', 'বিকাশ/নগদ নম্বর বা অনলাইন পেমেন্ট', 'settings/payment', S('bkash_number') !== '' || S('nagad_number') !== '' || S('ssl_store_id') !== ''],

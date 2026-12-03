@@ -66,7 +66,7 @@ if ($page === 'api') {
     if ($a === 'order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
         if (!empty($in['website'])) json_out(['ok' => false, 'error' => 'Spam'], 400); // honeypot
-        if (!rate_ok('order', 6, 3600)) json_out(['ok' => false, 'error' => 'Too many orders from this connection. Please call or WhatsApp us.'], 429);
+        if (!rate_ok('order', 6, 3600)) json_out(['ok' => false, 'error' => 'Too many orders from this connection. Please call us.'], 429);
         $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80));
         $phone = norm_phone((string)($in['phone'] ?? ''));
         $addr = trim(mb_substr((string)($in['address'] ?? ''), 0, 400));
@@ -154,7 +154,7 @@ if ($route === 'sitemap.xml') {
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
     echo $u('', '', '', '1.0');
     foreach (['shop' => '0.9', 'categories' => '0.8', 'luxe' => '0.8', 'new' => '0.7', 'sale' => '0.7', 'about' => '0.4', 'sell' => '0.4', 'contact' => '0.4'] as $r => $pr) echo $u($r, '', '', $pr);
-    foreach (array_keys(nk_depts()) as $dk) echo $u('d/' . $dk, '', '', '0.9');
+    foreach (array_keys(nk_depts()) as $dk) echo $u('all/' . $dk, '', '', '0.9');
     foreach (db()->query('SELECT slug FROM categories WHERE active=1') as $c) echo $u('c/' . $c['slug'], '', '', '0.8');
     foreach (db()->query('SELECT slug FROM collections WHERE active=1') as $c) echo $u('collection/' . $c['slug'], '', '', '0.7');
     foreach (db()->query('SELECT * FROM products WHERE active=1') as $pr) echo $u('p/' . $pr['slug'], (string)($pr['updated'] ?? $pr['created'] ?? ''), img_url(p_image($pr)), '0.8');
@@ -206,7 +206,8 @@ case '':
 </section>
 
 <?php $on = fn(string $k) => S("h_{$k}_on") === '1'; $T = fn(string $k) => S("h_{$k}_t"); $Sb = fn(string $k) => S("h_{$k}_s"); $offs = nk_offs(); ?>
-<?php $HB = []; ob_start(); ?>
+<?php $HB = []; if ($on('picks') && ($pk0 = nk_coll('stylists-picks'))) foreach (nk_coll_products((int)$pk0['id'], 8) as $p0) if (count(p_images($p0)) === 1) nk_used(p_image($p0));   // single-photo picks keep their photo; nothing else may use it
+ob_start(); ?>
 <?php if ($on('cats')): ?>
 <section class="wrap nk-strip" aria-label="Categories">
   <div class="nk-strip-in">
@@ -231,7 +232,7 @@ case '':
   <h2 class="nk-h">In the Spotlight</h2>
   <div class="nk-spot nk-brs">
     <?php foreach ($bsp as $bs => $b): ?>
-    <a href="<?= url('brand/' . $bs) ?>"><span class="nk-spot-p"><?= nk_img($b['img'], $b['name'] . ' at ' . S('shop_name')) ?><?= brand_mark_txt($b['name'], 'on-img') ?></span><b><?= e(nk_off_text($b['off'], 'New styles inside')) ?></b><small><?= e($b['line']) ?></small></a>
+    <a href="<?= url('brand/' . $bs) ?>"><span class="nk-spot-p"><?= nk_img(nk_pick(array_merge([$b['img']], $b['imgs'])), $b['name'] . ' at ' . S('shop_name')) ?><?= brand_mark_txt($b['name'], 'on-img') ?></span><b><?= e(nk_off_text($b['off'], 'New styles inside')) ?></b><small><?= e($b['line']) ?></small></a>
     <?php endforeach; ?>
   </div>
 </section>
@@ -295,7 +296,7 @@ case '':
   <h2 class="nk-h"><?= e($T('picks') ?: $pk['name']) ?></h2>
   <div class="nk-row nk-picks">
     <?php foreach ($pkp as $p): ?>
-    <a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img(p_image($p), $p['name']) ?><span><b><?= e($p['name']) ?></b><small><?= e($p['short']) ?></small></span></a>
+    <a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img(nk_pick(p_images($p)), $p['name']) ?><span><b><?= e($p['name']) ?></b><small><?= e($p['short']) ?></small></span></a>
     <?php endforeach; ?>
   </div>
 </section>
@@ -305,10 +306,10 @@ case '':
 <?php $lx = $on('luxe') ? nk_coll('luxe-edit') : null; if ($lx): $tiles = array_values(array_filter(array_map('nk_coll', ['wedding-season', 'weekend-casual', 'party-night', 'office-ready', 'eid-edit', 'bridal-glow']))); $tiles = array_slice($tiles, 0, 4); ?>
 <section class="wrap nk-sec">
   <div class="nk-luxe">
-    <a class="nk-luxe-big" href="<?= url('luxe') ?>"><?= nk_img((string)$lx['image'], $lx['name'], 1200, 1500, true) ?><span><b>LUXE EDIT</b><small><?= e($Sb('luxe') ?: $lx['tagline']) ?></small><i>Shop Now <?= icon('arrow', 16) ?></i></span></a>
+    <a class="nk-luxe-big" href="<?= url('luxe') ?>"><?= nk_img(nk_pick(array_merge([(string)$lx['image']], nk_coll_imgs((int)$lx['id']))), $lx['name'], 1200, 1500, true) ?><span><b>LUXE EDIT</b><small><?= e($Sb('luxe') ?: $lx['tagline']) ?></small><i>Shop Now <?= icon('arrow', 16) ?></i></span></a>
     <div class="nk-luxe-g">
       <?php foreach ($tiles as $t): ?>
-      <a href="<?= url('collection/' . $t['slug']) ?>"><?= nk_img((string)$t['image'], $t['name']) ?><b><?= e($t['name']) ?></b></a>
+      <a href="<?= url('collection/' . $t['slug']) ?>"><?= nk_img(nk_pick(array_merge([(string)$t['image']], nk_coll_imgs((int)$t['id']))), $t['name']) ?><b><?= e($t['name']) ?></b></a>
       <?php endforeach; ?>
     </div>
   </div>
@@ -321,10 +322,10 @@ case '':
   <small class="nk-k">Explore More</small>
   <h2 class="nk-h"><?= e($T('circles') ?: 'Find everything for your every need') ?></h2>
   <div class="nk-circ">
-    <?php $used = []; foreach (nk_depts() as $k => $d): $used[] = $d[3]; ?><a href="<?= url('d/' . $k) ?>"><span><?= nk_img($d[3], '', 200, 200) ?></span><b><?= e($d[0]) ?></b></a><?php endforeach; ?>
-    <?php if ($lx): ?><a href="<?= url('luxe') ?>"><span><?= nk_img((string)$lx['image'], '', 200, 200) ?></span><b>Luxe Store</b></a><?php endif; ?>
-    <?php foreach (nk_discover() as [$dt, $dl, $di]): if ($dt !== 'Hidden Gems') continue; ?><a href="<?= url($dl) ?>"><span><?= nk_img($di, '', 200, 200) ?></span><b><?= e($dt) ?></b></a><?php endforeach; ?>
-    <?php foreach (collections() as $c): if (in_array($c['slug'], ['luxe-edit', 'stylists-picks'], true)) continue; $ci = (string)$c['image']; if (in_array($ci, $used, true)) { foreach (nk_coll_products((int)$c['id'], 12) as $cp) { if (!in_array(p_image($cp), $used, true)) { $ci = p_image($cp); break; } } } $used[] = $ci; ?><a href="<?= url('collection/' . $c['slug']) ?>"><span><?= nk_img($ci, '', 200, 200) ?></span><b><?= e($c['name']) ?></b></a><?php endforeach; ?>
+    <?php $used = []; foreach (nk_depts() as $k => $d): $used[] = $d[3]; ?><a href="<?= url('all/' . $k) ?>"><span><?= nk_img(!nk_used($d[3], false) ? nk_pick([$d[3]]) : (($dc = nk_dept_cats($k)) ? (nk_cat_imgs($dc[0]['slug'], 1)[0] ?? $d[3]) : $d[3]), '', 200, 200) ?></span><b><?= e($d[0]) ?></b></a><?php endforeach; ?>
+    <?php if ($lx): ?><a href="<?= url('luxe') ?>"><span><?= nk_img(nk_pick(array_merge([(string)$lx['image']], nk_coll_imgs((int)$lx['id']))), '', 200, 200) ?></span><b>Luxe Store</b></a><?php endif; ?>
+    <?php foreach (nk_discover() as [$dt, $dl, $di]): if ($dt !== 'Hidden Gems') continue; ?><a href="<?= url($dl) ?>"><span><?= nk_img(!nk_used($di, false) ? nk_pick([$di]) : (nk_cat_imgs('jewellery', 1)[0] ?? $di), '', 200, 200) ?></span><b><?= e($dt) ?></b></a><?php endforeach; ?>
+    <?php foreach (collections() as $c): if (in_array($c['slug'], ['luxe-edit', 'stylists-picks'], true)) continue; $ci = nk_pick(array_merge([(string)$c['image']], nk_coll_imgs((int)$c['id']))); if (in_array($ci, $used, true)) { foreach (nk_coll_products((int)$c['id'], 12) as $cp) { if (!in_array(p_image($cp), $used, true)) { $ci = p_image($cp); break; } } } $used[] = $ci; ?><a href="<?= url('collection/' . $c['slug']) ?>"><span><?= nk_img($ci, '', 200, 200) ?></span><b><?= e($c['name']) ?></b></a><?php endforeach; ?>
   </div>
 </section>
 <?php endif; ?>
@@ -343,7 +344,7 @@ case 'categories':
   <h1>Categories</h1>
   <div class="nk-depts">
     <?php foreach (nk_depts() as $k => $d): ?>
-    <a class="nk-dept" href="<?= url('d/' . $k) ?>" data-sub="<?= $k ?>" style="--bg:<?= e($d[4]) ?>"><span class="nk-dept-t"><b><?= e($d[0]) ?></b><small><?= e($d[1]) ?></small></span><?= nk_img($d[3], '', 300, 375) ?></a>
+    <a class="nk-dept" href="<?= url('all/' . $k) ?>" data-sub="<?= $k ?>" style="--bg:<?= e($d[4]) ?>"><span class="nk-dept-t"><b><?= e($d[0]) ?></b><small><?= e($d[1]) ?></small></span><?= nk_img($d[3], '', 300, 375) ?></a>
     <?php endforeach; ?>
   </div>
   <h2 class="nk-k2">Discover</h2>
@@ -381,6 +382,7 @@ case 'luxe-categories':
 case 'd':
     $dk = $parts[1] ?? ''; $dp = nk_depts()[$dk] ?? null;
     if (!$dp) { not_found(); break; }
+    header('Location: ' . url('all/' . $dk), true, 301); exit;   // departments open the filter listing (owner, Dec 3)
     $dc = nk_dept_cats($dk); $doff = nk_dept_off($dk); $offs = nk_offs();
     page_head($dp[0], $dp[1] . ' at ' . S('shop_name') . '. Cash on delivery all over Bangladesh.', img_url($dp[3]), 'd/' . $dk);
     ?>
@@ -417,13 +419,13 @@ case 'luxe':
     page_head('Luxe Store', 'Designer bags, fine jewellery, luxury watches, bridal couture and evening gowns at ' . S('shop_name') . ' Luxe.', img_url('assets/img/b/lx-hero.webp'), 'luxe');
     $lc = categories(); $lby = []; foreach ($lc as $c) $lby[$c['slug']] = $c;
     $offs = nk_offs();
-    $ban = function (string $img, string $title, string $sub, string $link, string $btn = 'Shop Now') { ?>
+    $ban = function (string $img, string $title, string $sub, string $link, string $btn = 'Shop Now') { $img = nk_pick(array_merge([$img], str_starts_with($link, 'c/') ? nk_cat_pool(substr($link, 2)) : [])); ?>
   <a class="lx-ban" href="<?= url($link) ?>" style="--bgi:url('<?= e(img_small($img)) ?>')"><?= nk_img($img, $title, 1200, 1500, true) ?><span><b><?= e($title) ?></b><?php if ($sub !== ''): ?><small><?= e($sub) ?></small><?php endif; ?><i><?= e($btn) ?></i></span></a>
 <?php };
     $row = function (string $title, string $slugs, string $cls = 'lx-jw', int $n = 8) {
-        $ps = q("c.slug IN ($slugs)", [], 'p.featured DESC, p.price DESC', $n); if (!$ps) return; ?>
+        $ps = nk_fresh(q("c.slug IN ($slugs)", [], 'p.featured DESC, p.price DESC', $n + 16), $n); if (!$ps) return; ?>
   <section class="wrap lx-sec"><h2 class="lx-h"><?= e($title) ?></h2><div class="lx-row <?= $cls ?>">
-    <?php foreach ($ps as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><span><?= nk_img(p_image($p), $p['name']) ?></span><b><?= e($p['name']) ?></b><small><?= money($p['price']) ?></small></a><?php endforeach; ?>
+    <?php foreach ($ps as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><span><?= nk_img($p['_img'], $p['name']) ?></span><b><?= e($p['name']) ?></b><small><?= money($p['price']) ?></small></a><?php endforeach; ?>
   </div></section>
 <?php };
     ?>
@@ -432,39 +434,39 @@ case 'luxe':
 
   <section class="wrap lx-cats"><div class="lx-cats-in">
     <a class="lx-cat0" href="<?= url('luxe-all') ?>"><b>LUXE</b><small>EDIT</small></a>
-    <?php foreach ($lc as $c): if (($offs[$c['slug']]['n'] ?? 0) === 0) continue; ?><a href="<?= url('c/' . $c['slug']) ?>"><small><?= e(mb_strtoupper(preg_replace('~^(Designer|Fine|Luxury) ~', '', $c['name']))) ?></small><?= nk_img($c['image'], '', 300, 375) ?></a><?php endforeach; ?>
+    <?php foreach ($lc as $c): if (($offs[$c['slug']]['n'] ?? 0) === 0) continue; ?><a href="<?= url('c/' . $c['slug']) ?>"><small><?= e(mb_strtoupper(preg_replace('~^(Designer|Fine|Luxury) ~', '', $c['name']))) ?></small><?= nk_img(nk_pick(array_merge([(string)$c['image']], nk_cat_pool($c['slug']))), '', 300, 375) ?></a><?php endforeach; ?>
   </div></section>
 
   <section class="wrap lx-sec"><?php $ban('assets/img/p/lx-br-zardozi-red.webp', 'Bridal Couture', nk_off_text($offs['lx-bridal']['off'] ?? 0, 'Hand zardozi lehengas, made to order'), 'c/lx-bridal'); ?></section>
 
   <section class="wrap lx-sec"><div class="lx-row lx-occ">
     <?php foreach ([['The Couture Edit', 'c/lx-gowns', 'lx-gw-lilac-ball'], ['Veritable Watches', 'c/lx-watches', 'lx-wt-emerald'], ['Sparkling Jewellery', 'c/lx-jewellery', 'lx-jw-cascade-drops'], ['Bridal Lehengas', 'c/lx-bridal', 'lx-br-crimson-lehenga'], ['Perfect Companion', 'c/lx-bags', 'lx-bag-tan-hobo'], ['Red Carpet Heels', 'c/lx-heels', 'lx-hl-crystal-mesh']] as [$t, $l, $im]): ?>
-    <a href="<?= url($l) ?>"><?= nk_img('assets/img/p/' . $im . '.webp', $t) ?><b><?= e($t) ?></b></a>
+    <a href="<?= url($l) ?>"><?= nk_img(nk_pick(array_merge(['assets/img/p/' . $im . '.webp'], nk_cat_pool(substr($l, 2)))), $t) ?><b><?= e($t) ?></b></a>
     <?php endforeach; ?>
   </div></section>
 
   <section class="wrap lx-sec"><h2 class="lx-h">Luxe Highlights</h2><div class="lx-row lx-labels">
     <?php foreach (['lx-bags' => 'lx-bag-cognac-tote', 'lx-jewellery' => 'lx-jw-laurel-earrings', 'lx-watches' => 'lx-wt-rose-crystal'] as $sl => $im): if (!isset($lby[$sl])) continue; $c = $lby[$sl]; $mx = $offs[$sl]['off'] ?? 0; ?>
-    <a href="<?= url('c/' . $sl) ?>"><span class="lx-lt"><b><?= e($c['name']) ?></b><small><?= e($c['tagline']) ?></small><?php if ($mx >= 5): ?><em>Up to <?= $mx ?>% off</em><?php endif; ?><i><?= icon('arrow', 20) ?></i></span><?= nk_img('assets/img/p/' . $im . '.webp', '') ?></a>
+    <a href="<?= url('c/' . $sl) ?>"><span class="lx-lt"><b><?= e($c['name']) ?></b><small><?= e($c['tagline']) ?></small><?php if ($mx >= 5): ?><em>Up to <?= $mx ?>% off</em><?php endif; ?><i><?= icon('arrow', 20) ?></i></span><?= nk_img(nk_pick(array_merge(['assets/img/p/' . $im . '.webp'], nk_cat_pool($sl))), '') ?></a>
     <?php endforeach; ?>
   </div></section>
 
-  <?php $bags = q("c.slug='lx-bags'", [], 'p.featured DESC, p.price DESC', 8); if ($bags): ?>
+  <?php $bags = nk_fresh(q("c.slug='lx-bags'", [], 'p.featured DESC, p.price DESC', 24), 8); if ($bags): ?>
   <section class="wrap lx-sec"><h2 class="lx-h">Signature Bags</h2>
-    <div class="lx-trio"><?php foreach (array_slice($bags, 0, 3) as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img(p_image($p), $p['name'], 1200, 1500, true) ?></a><?php endforeach; ?></div>
-    <div class="lx-row lx-tiles"><?php foreach (array_slice($bags, 3) as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img(p_image($p), $p['name']) ?><b><?= e($p['name']) ?></b><small><?= money($p['price']) ?></small></a><?php endforeach; ?></div>
+    <div class="lx-trio"><?php foreach (array_slice($bags, 0, 3) as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img($p['_img'], $p['name'], 1200, 1500, true) ?></a><?php endforeach; ?></div>
+    <div class="lx-row lx-tiles"><?php foreach (array_slice($bags, 3) as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img($p['_img'], $p['name']) ?><b><?= e($p['name']) ?></b><small><?= money($p['price']) ?></small></a><?php endforeach; ?></div>
   </section>
   <?php endif; ?>
 
-  <?php $ns = q("c.slug IN ('lx-gowns','lx-heels','lx-eyewear')", [], 'p.is_new DESC, p.featured DESC, p.price DESC', 8); if ($ns): ?>
+  <?php $ns = nk_fresh(q("c.slug IN ('lx-gowns','lx-heels','lx-eyewear')", [], 'p.is_new DESC, p.featured DESC, p.price DESC', 24), 8); if ($ns): ?>
   <section class="wrap lx-sec"><h2 class="lx-h">New Season Styles</h2><div class="lx-row lx-new">
-    <?php foreach ($ns as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img(p_image($p), $p['name']) ?><small><?= e(preg_replace('~^(Designer|Fine|Luxury) ~', '', $p['cat_name'])) ?></small><i>Shop Now</i></a><?php endforeach; ?>
+    <?php foreach ($ns as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><?= nk_img($p['_img'], $p['name']) ?><small><?= e(preg_replace('~^(Designer|Fine|Luxury) ~', '', $p['cat_name'])) ?></small><i>Shop Now</i></a><?php endforeach; ?>
   </div></section>
   <?php endif; ?>
 
   <section class="wrap lx-sec"><?php $ban('assets/img/p/lx-gw-emerald-sequin.webp', 'Explore Evening Luxe', 'Sequins, tulle and ball gowns', 'c/lx-gowns'); ?>
-    <?php $et = q("c.slug IN ('lx-bridal','lx-gowns')", [], 'p.price DESC', 8); ?>
-    <div class="lx-row lx-des"><?php foreach ($et as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><b><?= e($p['name']) ?></b><?= nk_img(p_image($p), $p['name']) ?></a><?php endforeach; ?></div>
+    <?php $et = nk_fresh(q("c.slug IN ('lx-bridal','lx-gowns')", [], 'p.price DESC', 24), 8); ?>
+    <div class="lx-row lx-des"><?php foreach ($et as $p): ?><a href="<?= url('p/' . $p['slug']) ?>"><b><?= e($p['name']) ?></b><?= nk_img($p['_img'], $p['name']) ?></a><?php endforeach; ?></div>
   </section>
 
   <?php $row('Statement Timekeepers', "'lx-watches'", 'lx-jw lx-wt'); ?>
@@ -663,7 +665,7 @@ case 'p':
     [$ravg, $rn] = review_stats()[(int)$p['id']] ?? [0, 0];
     $out = (int)$p['stock'] <= 0;
     page_head($p['name'], $p['short'] ?: mb_substr($p['description'], 0, 150), img_url($imgs[0]), 'c/' . $p['cat_slug']);
-    $wa = wa_link("Hi, I want to order:\n" . $p['name'] . "\nPrice: " . money($p['price']) . "\n" . (isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] . url('p/' . $p['slug']) : ''));
+    $wa = !wa_on() ? (has_phone() ? 'tel:' . norm_phone(S('phone')) : url('contact')) : wa_link("Hi, I want to order:\n" . $p['name'] . "\nPrice: " . money($p['price']) . "\n" . (isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] . url('p/' . $p['slug']) : ''));
     ?>
 <div class="wrap pdp">
   <?php $bsl = brand_slug((string)$p['brand']); ?>
@@ -721,6 +723,7 @@ case 'p':
         <li><?= icon('truck', 26) ?><span>Usually ships in 1 to 2 days</span></li>
         <li><?= icon('shield', 26) ?><span>100% original products</span></li>
       </ul>
+      <a class="nk-perks-more" href="<?= url('about') ?>#delivery">Know more about delivery, payment and exchange <?= icon('chev', 14) ?></a>
       <h2 class="nk-pi-h">Product Information</h2>
       <div class="tabs nk-pi">
         <details open><summary><?= icon('tag', 20) ?><span><b>Product details</b><small>Material, fit, colours and sizes</small></span></summary><div><?= nl2br(e($p['description'])) ?><?php if ($shades || $sizes): ?><ul class="nk-spec"><?php if ($shades): ?><li><span>Colours</span><b><?= e(implode(', ', $shades)) ?></b></li><?php endif; ?><?php if ($sizes): ?><li><span>Sizes</span><b><?= e(implode(', ', $sizes)) ?></b></li><?php endif; ?><li><span>Category</span><b><?= e($p['cat_name']) ?></b></li><li><span>Product code</span><b>LL-<?= (int)$p['id'] ?></b></li></ul><?php endif; ?></div></details>
@@ -777,7 +780,7 @@ case 'p':
     <?php else: ?>
     <table><tr><th>Size</th><th>Chest (in)</th><th>Waist (in)</th><th>Hip (in)</th></tr><?php foreach (['XS' => [32, 26, 35], 'S' => [34, 28, 37], 'M' => [36, 30, 39], 'L' => [38, 32, 41], 'XL' => [40, 34, 43], 'XXL' => [42, 36, 45]] as $z => [$c1, $c2, $c3]): ?><tr><td><?= $z ?></td><td><?= $c1 ?></td><td><?= $c2 ?></td><td><?= $c3 ?></td></tr><?php endforeach; ?></table>
     <?php endif; ?>
-    <small>Measurements are approximate. Not sure? Message us on WhatsApp and we will help you pick.</small>
+    <small>Measurements are approximate. Not sure? Call us and we will help you pick.</small>
   </div></div>
   <?php endif; ?>
 </div>
@@ -1002,7 +1005,7 @@ case 'sell':
     <section class="sell-form" id="apply"><h2>Apply to sell</h2><p>Everything here stays private. We only use it to contact you.</p>
       <form id="sellF" novalidate>
         <div class="r2"><label>Brand or shop name *<input name="brand" required maxlength="80"></label><label>Your name *<input name="name" required maxlength="80"></label></div>
-        <div class="r2"><label>Phone or WhatsApp *<input name="phone" type="tel" required maxlength="20" placeholder="01XXXXXXXXX"></label><label>Email<input name="email" type="email" maxlength="120"></label></div>
+        <div class="r2"><label>Phone *<input name="phone" type="tel" required maxlength="20" placeholder="01XXXXXXXXX"></label><label>Email<input name="email" type="email" maxlength="120"></label></div>
         <div class="r2"><label>City<input name="city" maxlength="60" placeholder="Dhaka"></label><label>How many products?<select name="items"><option>1 to 20</option><option>21 to 100</option><option>101 to 500</option><option>500+</option></select></label></div>
         <fieldset><legend>What do you sell?</legend><?php foreach (['Women', 'Men', 'Kids', 'Footwear', 'Bags', 'Jewellery', 'Watches', 'Beauty', 'Home', 'Luxury'] as $c): ?><label class="ck"><input type="checkbox" name="cats" value="<?= $c ?>"><?= $c ?></label><?php endforeach; ?></fieldset>
         <label>Facebook page or website<input name="link" maxlength="300" placeholder="https://"></label>
@@ -1024,7 +1027,7 @@ case 'contact':
   <h1 class="pg-t">Contact us</h1>
   <div class="contact">
     <?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 26) ?><b>Call</b><span><?= e(S('phone')) ?></span></a><?php endif; ?>
-    <a href="<?= e(wa_link('Hi ' . S('shop_name'))) ?>" target="_blank" rel="noopener" class="wa"><?= icon('wa', 26) ?><b>WhatsApp</b><span>Chat with us</span></a>
+    <?php if (wa_on()): ?><a href="<?= e(wa_link('Hi ' . S('shop_name'))) ?>" target="_blank" rel="noopener" class="wa"><?= icon('wa', 26) ?><b>WhatsApp</b><span>Chat with us</span></a><?php endif; ?>
     <?php if (S('facebook') !== ''): ?><a href="<?= e(S('facebook')) ?>" target="_blank" rel="noopener"><?= icon('fb', 26) ?><b>Facebook</b><span>Message our page</span></a><?php endif; ?>
     <?php foreach (['instagram' => ['ig', 'Instagram', 'Follow us'], 'tiktok' => ['tt', 'TikTok', 'Watch our videos'], 'youtube' => ['yt', 'YouTube', 'Subscribe']] as $sk => [$si, $sn, $ss]): if (S($sk) !== ''): ?><a href="<?= e(S($sk)) ?>" target="_blank" rel="noopener"><?= icon($si, 26) ?><b><?= $sn ?></b><span><?= $ss ?></span></a><?php endif; endforeach; ?>
     <?php if (S('email') !== ''): ?><a href="mailto:<?= e(S('email')) ?>"><?= icon('mail', 26) ?><b>Email</b><span><?= e(S('email')) ?></span></a><?php endif; ?>

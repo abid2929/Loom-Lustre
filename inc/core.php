@@ -151,7 +151,7 @@ function defaults(): array {
         'shop_sub' => 'Fashion & Beauty',
         'announce' => 'Cash on delivery all over Bangladesh  •  100% original products  •  Free delivery on orders over ৳3,000',
         'phone' => '01XXXXXXXXX',
-        'whatsapp' => '',
+        'whatsapp' => '', 'wa_on' => '0',
         'email' => '',
         'address' => 'Dhaka, Bangladesh',
         'facebook' => 'https://www.facebook.com/share/1FTeAwuCNu/',
@@ -311,6 +311,8 @@ function wa_number(): string {
     if (strlen($n) === 11 && $n[0] === '0') return '88' . $n;
     return strlen($n) >= 11 ? $n : '';
 }
+/** WhatsApp shown on the site? (admin > Shop info switch; Dec 3: owner turned it off) */
+function wa_on(): bool { return S('wa_on') === '1' && wa_number() !== ''; }
 function wa_link(string $text = ''): string {
     $n = wa_number();
     return $n ? 'https://wa.me/' . $n . ($text !== '' ? '?text=' . rawurlencode($text) : '') : url('contact');

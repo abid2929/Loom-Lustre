@@ -156,7 +156,9 @@ function nk_tiles(array $list): array {
     $out = [];
     foreach ($list as [$label, $link, $slug]) {
         $st->execute([$slug]); $r = $st->fetch(); if (!$r) continue;
-        $im = p_images($r)[0] ?? ''; if ($im === '') continue;
+        $im = ''; foreach (p_images($r) as $c) if (!nk_used($c, false)) { $im = $c; break; }
+        if ($im === '') $im = nk_cat_imgs($r['cs'], 1)[0] ?? '';   // every photo of that product is already on the page: take another one from the category
+        if ($im === '') continue; nk_used($im);
         $out[] = [$label, $link, $im, nk_offs()[$r['cs']]['off'] ?? 0];
     }
     return $out;
@@ -181,9 +183,42 @@ function nk_dept_cats(string $d): array {
 function nk_dept_off(string $d): int { $m = 0; foreach (LL_DEPTS[$d][2] as $s) $m = max($m, nk_offs()[$s]['off'] ?? 0); return $m; }
 function nk_depts(): array { return array_filter(LL_DEPTS, fn($k) => nk_dept_cats($k) !== [], ARRAY_FILTER_USE_KEY); }
 /** First product photos of a category (featured first). */
-function nk_cat_imgs(string $slug, int $n = 2): array {
+/** Photos already shown on this page: the same photo is never shown twice (owner, Dec 3). */
+function nk_used(string $img = '', bool $add = true): bool {
+    static $u = []; if ($img === '') return false; $k = preg_replace('~(-[stx])?\.(webp|jpe?g|png)(\?.*)?$~i', '', $img);
+    $had = isset($u[$k]); if ($add) $u[$k] = 1; return $had;
+}
+/** Every photo of a collection's products (for picking one that is not on the page yet). */
+function nk_coll_imgs(int $id, int $n = 40): array {
+    $o = []; $cs = []; foreach (nk_coll_products($id, $n) as $p) { foreach (p_images($p) as $i) $o[] = $i; $cs[(string)($p['cat_slug'] ?? '')] = 1; }
+    // then more photos from the same categories, so a fresh photo is almost always found
+    $st = db()->prepare("SELECT p.images FROM products p JOIN categories c ON c.id=p.category_id WHERE p.active=1 AND c.slug=? ORDER BY p.featured DESC, p.sold DESC, p.id LIMIT 30");
+    foreach (array_keys(array_filter($cs)) as $c) { $st->execute([$c]); foreach ($st->fetchAll() as $r) $o[] = p_images($r)[0] ?? ''; }
+    return $o;
+}
+/** First photos of a category, without marking them used (candidates for nk_pick). */
+function nk_cat_pool(string $slug, int $n = 40): array {
     $st = db()->prepare("SELECT p.images FROM products p JOIN categories c ON c.id=p.category_id WHERE p.active=1 AND c.slug=? ORDER BY p.featured DESC, p.sold DESC, p.id LIMIT $n");
-    $st->execute([$slug]); return array_values(array_filter(array_map(fn($r) => p_images($r)[0] ?? '', $st->fetchAll())));
+    $st->execute([$slug]); $o = []; foreach ($st->fetchAll() as $r) foreach (p_images($r) as $i) $o[] = $i; return $o;
+}
+/** Products for a photo row: ones that still have a photo not shown on the page come first; each gets ['_img']. */
+function nk_fresh(array $ps, int $n): array {
+    $a = []; $b = [];
+    foreach ($ps as $p) { $im = ''; foreach (p_images($p) as $i) if (!nk_used($i, false)) { $im = $i; break; } if ($im !== '') { if (count($a) < $n) { nk_used($im); $p['_img'] = $im; $a[] = $p; } } else { $p['_img'] = p_image($p); $b[] = $p; } }
+    return array_slice(array_merge($a, $b), 0, $n);
+}
+/** First photo from the list that is not on the page yet (marks it used). Falls back to the first one. */
+function nk_pick(array $cands): string {
+    $cands = array_values(array_filter(array_map('strval', $cands), 'strlen')); if (!$cands) return '';
+    foreach ($cands as $c) if (!nk_used($c, false)) { nk_used($c); return $c; }
+    return $cands[0];
+}
+function nk_cat_imgs(string $slug, int $n = 2): array {
+    $st = db()->prepare("SELECT p.images FROM products p JOIN categories c ON c.id=p.category_id WHERE p.active=1 AND c.slug=? ORDER BY p.featured DESC, p.sold DESC, p.id LIMIT " . ($n + 40));
+    $st->execute([$slug]); $all = array_values(array_filter(array_map(fn($r) => p_images($r)[0] ?? '', $st->fetchAll())));
+    $out = []; foreach ($all as $im) { if (count($out) >= $n) break; if (!nk_used($im, false)) { $out[] = $im; nk_used($im); } }
+    if (count($out) < $n) foreach ($all as $im) { if (count($out) >= $n) break; if (!in_array($im, $out, true)) $out[] = $im; }   // too few photos: allow a repeat rather than an empty box
+    return $out;
 }
 function nk_coll(string $slug): ?array { $st = db()->prepare('SELECT * FROM collections WHERE slug=? AND active=1'); $st->execute([$slug]); return $st->fetch() ?: null; }
 function nk_coll_products(int $id, int $n = 8, string $order = 'p.featured DESC, p.sort'): array {
@@ -205,10 +240,10 @@ function nk_seo_text(): string {
     $h .= '<p>' . $n . ' brings sarees, kurtis, westernwear, menswear, kidswear, shoes, bags, jewellery, watches, home decor and beauty together in one easy online store. Every product is checked by hand, prices are clear and you can pay cash on delivery anywhere in Bangladesh.</p>';
     foreach (nk_depts() as $k => $d) {
         $links = array_map(fn($c) => '<a href="' . url('c/' . $c['slug']) . '">' . e($c['name']) . '</a>', nk_dept_cats($k));
-        $h .= '<h3>' . e($d[0]) . '</h3><p>' . e($d[1]) . '. Explore ' . implode(', ', $links) . ' with new styles added every week. <a href="' . url('d/' . $k) . '">Shop all ' . e(strtolower($d[0])) . '</a>.</p>';
+        $h .= '<h3>' . e($d[0]) . '</h3><p>' . e($d[1]) . '. Explore ' . implode(', ', $links) . ' with new styles added every week. <a href="' . url('all/' . $k) . '">Shop all ' . e(strtolower($d[0])) . '</a>.</p>';
     }
     $h .= '<h3>' . $n . ' Luxe</h3><p>Our <a href="' . url('luxe') . '">Luxe store</a> gathers silk sarees, bridal jewellery, evening gowns and fine leather in one place, for weddings, Eid and every moment that matters.</p>';
-    $h .= '<h3>Why shop with us</h3><p>Original products, easy exchange if anything is wrong, fast delivery all over the country and real help on WhatsApp. <a href="' . url('track') . '">Track your order</a> any time with your order code and phone number.</p></section>';
+    $h .= '<h3>Why shop with us</h3><p>Original products, easy exchange if anything is wrong, fast delivery all over the country and real help by phone. <a href="' . url('track') . '">Track your order</a> any time with your order code and phone number.</p></section>';
     return $h;
 }
 
@@ -217,7 +252,7 @@ function nk_dept_subs(): string {
     $h = '';
     foreach (nk_depts() as $k => $d) {
         $h .= '<div class="dsub" id="dsub-' . $k . '" hidden role="dialog" aria-label="' . e($d[0]) . '"><div class="dsub-h"><button type="button" class="dsub-back" data-sub-close aria-label="Back">' . icon('arrow', 22) . '</button><a href="' . url('cart') . '" aria-label="Bag">' . icon('bag', 21) . '</a></div>';
-        $h .= '<h2><a href="' . url('d/' . $k) . '">' . e($d[0]) . '</a></h2><ul>' . nk_dept_items($k) . '</ul></div>';
+        $h .= '<h2><a href="' . url('all/' . $k) . '">' . e($d[0]) . '</a></h2><ul>' . nk_dept_items($k) . '</ul></div>';
     }
     return $h;
 }
@@ -249,7 +284,7 @@ function nk_dept_items(string $k): string {
 }
 
 /** Styled photo for a category tile (assets/img/t/<slug>.webp), else the fallback. */
-function nk_tile_img(string $slug, string $fallback): string { return is_file(LL_ROOT . '/assets/img/t/' . $slug . '.webp') ? 'assets/img/t/' . $slug . '.webp' : $fallback; }
+function nk_tile_img(string $slug, string $fallback): string { $i = is_file(LL_ROOT . '/assets/img/t/' . $slug . '.webp') ? 'assets/img/t/' . $slug . '.webp' : $fallback; nk_used($i); return $i; }
 
 /** Banner at the top of a listing page: the admin's banner for this page, else an automatic one from the page's own products. */
 function nk_page_banner(string $active, string $title, string $sub, array $list): string {
@@ -261,7 +296,11 @@ function nk_page_banner(string $active, string $title, string $sub, array $list)
         return $h . ($href ? '</a>' : '</div>');
     }
     if (count($list) < 3 || preg_match('~^(search)~', $active)) return '';
-    $pick = array_slice(array_values(array_filter($list, fn($p) => p_image($p) !== '')), 0, 3);
+    // banner photos come from further down the list, so they are not the same as the first cards or the category tile
+    $cand = array_values(array_filter($list, fn($p) => p_image($p) !== ''));
+    $skip = []; foreach (categories() as $c) { $skip[] = (string)$c['image']; $skip[] = 'assets/img/t/' . $c['slug'] . '.webp'; }
+    $pool = array_values(array_filter(array_slice($cand, count($cand) >= 15 ? 12 : (count($cand) >= 7 ? 4 : 0)), fn($p) => !in_array(p_image($p), $skip, true)));
+    $pick = array_slice(count($pool) >= 3 ? $pool : $cand, 0, 3);
     $off = 0; foreach ($list as $p) if ($p['old_price'] > $p['price']) $off = max($off, (int)round(100 - $p['price'] * 100 / $p['old_price']));
     $h = '<div class="pbn pbn-auto"><div class="pbn-t"><small>' . e(S('shop_name')) . '</small><b>' . e($title) . '</b>' . ($off >= 5 ? '<em>Up to ' . $off . '% off</em>' : ($sub !== '' ? '<em>' . e($sub) . '</em>' : '')) . '<span>' . number_format(count($list)) . ' styles · ' . count(array_unique(array_filter(array_column($list, 'brand')))) . ' brands</span></div><div class="pbn-p">';
     foreach ($pick as $i => $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), '', 400, 500, $i === 0) . '</a>';

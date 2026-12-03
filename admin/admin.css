@@ -177,3 +177,6 @@ body:has(#login:not([hidden])) .tabbar{display:none!important}
 .foot .sg-li{background:#0a66c2}.foot .sg-bx{background:linear-gradient(135deg,#ff8a3d,#f04e23)}
 @media(max-width:960px){.foot{margin-bottom:90px}}
 @media(min-width:961px){#nav{flex-wrap:wrap;justify-content:flex-start;row-gap:4px}}
+
+/* v1.9.3: setup checklist in two columns on PC */
+@media(min-width:900px){.setup-c .sl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}}

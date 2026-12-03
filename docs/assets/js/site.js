@@ -139,7 +139,13 @@
     rv.unshift(+LLP.id); save('ll_recent', rv.slice(0, 12));
   }
   /* PC: like the reference store, mega-menu links, listing products and footer link grid open in a new tab */
-  if (window.matchMedia && matchMedia('(min-width:861px) and (hover:hover)').matches) $$('.nk-dd-a, .nk-dd-m a, .nk-sub2 a, .lxl-grid .card a, .ftr-grid a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+  // PC: shop links open in a new tab, like the reference site (not on phones or in the app)
+  if (window.matchMedia && matchMedia('(min-width:861px) and (hover:hover)').matches && !/LoomLustreApp/.test(navigator.userAgent)) (function () {
+    var sel = '.nk-nav a:not(.nk-home), .nk-dd-m a, .nk-more-m a, .nk-sub2 a, .card a, main .nk-sec a, main .nk-strip a, main .lx a, main .pbn a, main .nk-row a, .ftr-grid a, .ftr-in a';
+    var mark = function (root) { $$(sel, root).forEach(function (a) { var h = a.getAttribute('href') || ''; if (!h || h.charAt(0) === '#' || /^(tel|mailto|javascript):/.test(h) || a.hasAttribute('download') || a.closest('.pager, .nkl-chips, .crumbs, .bc')) return; a.target = '_blank'; a.rel = 'noopener'; }); };
+    mark(document);
+    if ('MutationObserver' in window) new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.parentNode) mark(n.parentNode); }); }); }).observe(document.body, { childList: true, subtree: true });
+  })();
   /* filter popups (listing): one open at a time; Cancel restores the boxes; search narrows long lists */
   (function () {
     var ss = document.querySelectorAll('.nkf-s'); if (!ss.length) return;
@@ -225,6 +231,12 @@
   /* copy coupon code */
   document.addEventListener('click', function (e) { var c = e.target.closest('[data-copy]'); if (!c) return; var v = c.getAttribute('data-copy'); try { navigator.clipboard.writeText(v); } catch (x) {} try { sessionStorage.setItem('ll_cp', v); } catch (x) {} c.textContent = 'Copied ✓'; setTimeout(function () { c.textContent = 'Copy Code'; }, 1800); });
   /* back to top */
+  // header shadow once the page scrolls; sections glide in as they come into view
+  var hd = $('.hdr'); if (hd) { var hs = function () { hd.classList.toggle('sc', scrollY > 8); }; window.addEventListener('scroll', hs, { passive: true }); hs(); }
+  if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && !/HeadlessChrome/.test(navigator.userAgent)) {
+    var rio = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    $$('main .nk-sec, main .perks').forEach(function (el) { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('rv'); rio.observe(el); } });
+  }
   var tp = $('#totop'); if (tp) window.addEventListener('scroll', function () { tp.hidden = scrollY < 900; }, { passive: true });
 
   /* ---------- announcement rotation ---------- */
@@ -592,3 +604,5 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && do
 })();
 /* chip rows: bring the selected chip into view */
 document.querySelectorAll('.chips a.on,.lxl-chips a.on').forEach(function (a) { var r = a.parentNode; if (r.scrollWidth > r.clientWidth) r.scrollLeft = a.offsetLeft - r.offsetLeft - (r.clientWidth - a.offsetWidth) / 2; });
+/* phone: Filters / Sort bar sticks right under the header */
+(function(){var h=document.querySelector('.hdr');if(!h||!document.querySelector('.lxl-sort'))return;var f=function(){document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};f();addEventListener('resize',f)})();

@@ -69,7 +69,7 @@ function ll_get(string $c) {
         $sections = [];
         foreach (array_merge(array_intersect(ll_home_order(), array_keys(LL_SECTIONS)), array_diff(array_keys(LL_SECTIONS), ll_home_order())) as $k) { $label = LL_SECTIONS[$k]; $x = ['k' => $k, 'label' => $label, 'on' => (int)(S("h_{$k}_on") === '1'), 't' => S("h_{$k}_t")]; if (array_key_exists("h_{$k}_s", defaults())) $x['s'] = S("h_{$k}_s"); $sections[] = $x; }
         return [
-            'store' => ['name' => S('shop_name'), 'tagline' => S('shop_sub'), 'phone' => S('phone'), 'whatsapp' => S('whatsapp'), 'email' => S('email'), 'address' => S('address'), 'facebook' => S('facebook'), 'hours' => S('hours'), 'map' => S('map')],
+            'store' => ['name' => S('shop_name'), 'tagline' => S('shop_sub'), 'phone' => S('phone'), 'whatsapp' => S('whatsapp'), 'wa_on' => (int)(S('wa_on') === '1'), 'email' => S('email'), 'address' => S('address'), 'facebook' => S('facebook'), 'hours' => S('hours'), 'map' => S('map')],
             'delivery' => ['inside' => (int)S('delivery_in'), 'outside' => (int)S('delivery_out'), 'free_over' => (int)S('free_over'), 'usd' => (float)(S('usd_rate') ?: 122), 'intl' => S('intl_note'), 'note' => S('delivery_note') !== '' ? S('delivery_note') : 'Inside Dhaka ' . S('delivery_time_in') . ', outside Dhaka ' . S('delivery_time_out') . '.'],
             'payment' => ['cod' => (int)(S('cod_on') === '1'), 'bkash' => S('bkash_on') === '1' ? S('bkash_number') : '', 'nagad' => S('nagad_on') === '1' ? S('nagad_number') : '', 'note' => S('pay_note')],
             'cms' => ['ticker' => list_csv(str_replace('•', ',', S('announce'))), 'about' => S('about'), 'deal' => ['id' => S('deal_id'), 'ends' => S('deal_ends')], 'announce' => S('announce_bar'), 'sections' => $sections],
@@ -223,7 +223,7 @@ function ll_put(string $c, array $d): string {
     if ($c === 'site') {
         $st = (array)($d['store'] ?? []); $dl = (array)($d['delivery'] ?? []); $py = (array)($d['payment'] ?? []); $cm = (array)($d['cms'] ?? []); $seo = (array)($d['seo'] ?? []); $px = (array)($d['pixel'] ?? []);
         $set = [];
-        foreach (['name' => 'shop_name', 'tagline' => 'shop_sub', 'phone' => 'phone', 'whatsapp' => 'whatsapp', 'email' => 'email', 'address' => 'address', 'facebook' => 'facebook', 'hours' => 'hours', 'map' => 'map'] as $a => $b) if (array_key_exists($a, $st)) $set[$b] = ll_clean($st[$a], 300);
+        foreach (['name' => 'shop_name', 'tagline' => 'shop_sub', 'phone' => 'phone', 'whatsapp' => 'whatsapp', 'wa_on' => 'wa_on', 'email' => 'email', 'address' => 'address', 'facebook' => 'facebook', 'hours' => 'hours', 'map' => 'map'] as $a => $b) if (array_key_exists($a, $st)) $set[$b] = ll_clean($st[$a], 300);
         if (isset($set['shop_name']) && $set['shop_name'] === '') unset($set['shop_name']);
         foreach (['inside' => 'delivery_in', 'outside' => 'delivery_out', 'free_over' => 'free_over'] as $a => $b) if (array_key_exists($a, $dl)) $set[$b] = (string)max(0, (int)$dl[$a]);
         if (array_key_exists('note', $dl)) $set['delivery_note'] = ll_clean($dl['note'], 300);
