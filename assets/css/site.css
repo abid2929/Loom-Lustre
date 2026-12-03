@@ -1874,3 +1874,22 @@ body.lxm .ftr-app{background:radial-gradient(90% 140% at 85% 0%,#3a3020 0%,#1b17
 }
 @media(min-width:861px){.info{gap:12px;padding-top:0}.info .tax{margin-top:-8px}}
 @media(min-width:861px){.info .opt:has(.qty){display:none}.info .price.big{font-size:28px}}
+/* Luxe (dark) product page contrast fix (owner, Dec 3) */
+body.lxm .info .opt>span b,body.lxm .info .opt label b,body.lxm .info .opt b{color:#f1dfb0}
+body.lxm .shades button,body.lxm .shades a,body.lxm .shades label{background:transparent!important;color:#eee!important;border:1px solid #4a4038!important}
+body.lxm .shades .on,body.lxm .shades button.on,body.lxm .shades a.on{background:#e9d29a!important;color:#111!important;border-color:#e9d29a!important}
+body.lxm .shades .on b,body.lxm .shades .on span{color:#111!important}
+body.lxm .shades button b,body.lxm .shades button span{color:inherit}
+body.lxm .qty{background:transparent;border-color:#4a4038;color:#eee}body.lxm .qty input,body.lxm .qty button{color:#eee;background:transparent}
+body.lxm .btn.ghost{background:transparent;color:#e9d29a;border-color:#e9d29a}body.lxm .btn.ghost span,body.lxm .btn.ghost svg{color:inherit}
+body.lxm .btn.ghost:hover{background:#e9d29a;color:#111}
+body.lxm .sz-guide,body.lxm .nk-perks-more,body.lxm a.more,body.lxm .sec-h a{color:#e9d29a}
+body.lxm .rv-form h3,body.lxm .rv-form label{color:#eee}body.lxm .rv-form small.muted,body.lxm .muted{color:#a89c8c}
+body.lxm .rv-form{background:#17130f;border:1px solid #2e2620;color:#eee}body.lxm .rv-form input,body.lxm .rv-form textarea{background:#0d0b0c;color:#eee;border-color:#3a3029}
+body.lxm .rate-pick label{color:#4a4038}body.lxm .rate-pick input:checked~label,body.lxm .rate-pick label:hover,body.lxm .rate-pick label:hover~label{color:#e9d29a}
+body.lxm .rv-form .btn{background:#e9d29a;color:#111;border-color:#e9d29a}
+body:not(.lxm) .lxl-crumbs a,body:not(.lxm) .lxl-crumbs span{color:#6b5f63}body:not(.lxm) .lxl-crumbs span{color:#2a2226}
+body.lxm .pager span{color:#a89c8c}
+.stars i{color:#d9cfd2}body.lxm .stars i{color:#4a4038}
+body.lxm .nk-buy .btn:not(.ghost),body.lxm .info .btn:not(.ghost){background:#e9d29a;color:#111;border-color:#e9d29a}body.lxm .nk-buy .btn:not(.ghost):hover{background:#f3e2b6}
+body.lxm .sticky-buy{background:#0d0b0c;border-color:#2e2620}body.lxm .sticky-buy b{color:#f1dfb0}body.lxm .sticky-buy s{color:#8a7f72}body.lxm .sticky-buy .btn.ghost{color:#e9d29a;border-color:#e9d29a;background:transparent}body.lxm .sticky-buy .btn:not(.ghost){background:#e9d29a;color:#111;border-color:#e9d29a}
