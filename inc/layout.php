@@ -118,8 +118,11 @@ function pay_badges(?array $only = null): string {
         if ($online) $only = ['visa', 'mc', 'amex', 'nexus', 'bkash', 'nagad', 'rocket', 'upay'];
         else foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $only[] = $k;
         if (S('cod_on') === '1' || !$only) $only[] = 'cod';
+        if (!$online) $soon = array_diff(['visa', 'mc', 'amex', 'bkash', 'nagad', 'rocket'], $only);
     }
-    $h = '<span class="payb">'; foreach ($only as $k) if (isset($all[$k])) $h .= '<i class="pb pb-' . $k . '">' . ($k === 'cod' ? icon('cash', 13) : '') . e($all[$k]) . '</i>'; return $h . '</span>';
+    $h = '<span class="payb">'; foreach ($only as $k) if (isset($all[$k])) $h .= '<i class="pb pb-' . $k . '">' . ($k === 'cod' ? icon('cash', 13) : '') . e($all[$k]) . '</i>';
+    if (!empty($soon)) { $h .= '<span class="payb-soon"><em>Card &amp; mobile banking coming soon</em>'; foreach ($soon as $k) $h .= '<i class="pb pb-' . $k . '">' . e($all[$k]) . '</i>'; $h .= '</span>'; }
+    return $h . '</span>';
 }
 function brand_mark(): string {
     return '<a class="brand" href="' . url() . '"><img src="' . url('assets/img/lady-full.webp') . '" alt="" width="84" height="60"><span class="brand-t"><b>' . e(S('shop_name')) . '</b><small>' . e(S('shop_sub')) . '</small></span></a>';
@@ -197,7 +200,7 @@ function page_foot(): void {
     <div><?= icon('return', 28) ?><b>Easy Exchange</b><span>If anything is wrong</span></div>
   </div>
 </section>
-<div class="ftr-help"><div class="wrap"><div><b>For any help, you may call us<?= wa_on() ? ' or WhatsApp us' : '' ?></b><small>Every day, 10 am to 10 pm (Bangladesh time) · Cash on delivery all over Bangladesh</small></div><div><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 16) ?><?= e(S('phone')) ?></a><?php endif; ?><?php if (wa_on()): ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">৳ BDT</button><button type="button" data-cur="usd">$ USD</button></span></div></div></div>
+<div class="ftr-help"><div class="wrap"><div><b>For any help, you may call us<?= wa_on() ? ' or WhatsApp us' : '' ?></b><small>Every day, 10 am to 10 pm (Bangladesh time) · Cash on delivery all over Bangladesh</small></div><div><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 16) ?><?= e(S('phone')) ?></a><?php endif; ?><?php if (wa_on()): ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">BDT</button><button type="button" data-cur="usd">USD</button></span></div></div></div>
 <?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="ftr-app"><div class="wrap ftr-app-in">
   <div class="ftr-app-ph" aria-hidden="true"><div class="ph-fr"><i class="ph-notch"></i><div class="ph-sc"><img src="<?= url('assets/img/icon-192.png') ?>" alt="" width="64" height="64"><b><?= e(S('shop_name')) ?></b><small>Fashion &amp; Beauty</small><span class="ph-bar"></span><span class="ph-bar s"></span><span class="ph-grid"><i></i><i></i><i></i><i></i></span></div></div></div>
   <div class="ftr-app-t"><small class="ftr-app-k">The <?= e(S('shop_name')) ?> App</small><h3>Shop faster on your phone</h3><p>অ্যাপে আরো সহজে কেনাকাটা: same shop, same prices.</p>

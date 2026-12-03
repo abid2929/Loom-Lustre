@@ -829,16 +829,18 @@ case 'checkout':
       <fieldset class="area paym"><legend>Payment</legend>
         <?php $pm = []; $online = false;
         if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; $online = ll_ssl_ready(); }
-        if ($online) {
+        $soon = !$online;   // keys not set yet: show the options greyed out so customers (and the owner) see what is coming
+        if (true) {
             $pm[] = ['online', 'Credit / Debit Card', 'Visa, Mastercard, AMEX, local and international cards. You type the card on the bank\'s secure page.', 'card', ['visa', 'mc', 'amex', 'nexus']];
             $pm[] = ['online', 'Mobile Banking', 'bKash, Nagad, Rocket or Upay: type your number, get the code (OTP), confirm with your PIN. No Transaction ID needed.', 'phone', ['bkash', 'nagad', 'rocket', 'upay']];
         }
         if (S('cod_on') === '1') $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
         foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $pm[] = [$k, PAYMENTS[$k] . ' Send Money', 'Send money to ' . S($k . '_number') . ' (' . S($k . '_type') . '), then type the Transaction ID.', 'phone', [$k]];
         if (!$pm) $pm[] = ['cod', 'Cash on Delivery', 'Pay in cash when the parcel reaches you.', 'cash', []];
-        $first = true; foreach ($pm as [$k, $n, $d, $ic, $bd]): ?>
-        <label class="radio pmo"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span class="pmo-in"><span class="pmo-h"><i class="pmo-ic"><?= icon($ic, 20) ?></i><b><?= e($n) ?></b><?= $bd ? pay_badges($bd) : '' ?></span><small><?= e($d) ?></small><?php if ($k === 'online' && $ic === 'card'): ?><span class="pmo-sec"><?= icon('shield', 14) ?>256-bit secure · card details never touch our website</span><?php endif; ?></span></label>
-        <?php $first = false; endforeach; ?>
+        if ($soon) { $pm = array_merge(array_slice($pm, 2), array_slice($pm, 0, 2)); }
+        $first = true; foreach ($pm as [$k, $n, $d, $ic, $bd]): $off = $soon && $k === 'online'; ?>
+        <label class="radio pmo<?= $off ? ' soon' : '' ?>"><input type="radio" name="payment" value="<?= $k ?>" <?= $first && !$off ? 'checked' : '' ?><?= $off ? ' disabled' : '' ?>><span class="pmo-in"><span class="pmo-h"><i class="pmo-ic"><?= icon($ic, 20) ?></i><b><?= e($n) ?><?= $off ? ' <em class="pmo-soon">Coming soon</em>' : '' ?></b><?= $bd ? pay_badges($bd) : '' ?></span><small><?= e($d) ?></small><?php if ($k === 'online' && $ic === 'card'): ?><span class="pmo-sec"><?= icon('shield', 14) ?>256-bit secure · card details never touch our website</span><?php endif; ?></span></label>
+        <?php if (!$off) $first = false; endforeach; ?>
       </fieldset>
       <div class="trx" id="trxBox" hidden><p><?= e(S('pay_note')) ?></p><label>Transaction ID<input name="trx" autocomplete="off" placeholder="e.g. 8N7A6XK2LM"></label></div>
       <p class="err" id="coErr" role="alert" hidden></p>
