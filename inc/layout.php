@@ -108,6 +108,18 @@ function page_head(string $title, string $desc = '', string $image = '', string 
 <?php site_header();
 }
 
+/** Payment method badges (text wordmarks, no logos). Shows only what the shop really takes. */
+function pay_badges(?array $only = null): string {
+    $all = ['visa' => 'VISA', 'mc' => 'Mastercard', 'amex' => 'AMEX', 'nexus' => 'Nexus', 'bkash' => 'bKash', 'nagad' => 'Nagad', 'rocket' => 'Rocket', 'upay' => 'Upay', 'cod' => 'Cash on Delivery'];
+    if ($only === null) {
+        $only = [];
+        $online = false; if (S('online_on') === '1') { require_once LL_ROOT . '/inc/pay.php'; $online = function_exists('ll_ssl_ready') && ll_ssl_ready(); }
+        if ($online) $only = ['visa', 'mc', 'amex', 'nexus', 'bkash', 'nagad', 'rocket', 'upay'];
+        else foreach (['bkash', 'nagad'] as $k) if (S($k . '_on') === '1' && S($k . '_number') !== '') $only[] = $k;
+        if (S('cod_on') === '1' || !$only) $only[] = 'cod';
+    }
+    $h = '<span class="payb">'; foreach ($only as $k) if (isset($all[$k])) $h .= '<i class="pb pb-' . $k . '">' . ($k === 'cod' ? icon('cash', 13) : '') . e($all[$k]) . '</i>'; return $h . '</span>';
+}
 function brand_mark(): string {
     return '<a class="brand" href="' . url() . '"><img src="' . url('assets/img/lady-full.webp') . '" alt="" width="84" height="60"><span class="brand-t"><b>' . e(S('shop_name')) . '</b><small>' . e(S('shop_sub')) . '</small></span></a>';
 }
@@ -185,7 +197,16 @@ function page_foot(): void {
   </div>
 </section>
 <div class="ftr-help"><div class="wrap"><div><b>For any help, you may call us<?= wa_on() ? ' or WhatsApp us' : '' ?></b><small>Every day, 10 am to 10 pm (Bangladesh time) · Cash on delivery all over Bangladesh</small></div><div><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 16) ?><?= e(S('phone')) ?></a><?php endif; ?><?php if (wa_on()): ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">৳ BDT</button><button type="button" data-cur="usd">$ USD</button></span></div></div></div>
-<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): ?><div class="ftr-app"><div class="wrap"><div class="ftr-app-t"><b>Shop faster on our app</b><small>Free Android app · same shop, same prices · অ্যাপে আরো সহজে কেনাকাটা</small></div><a class="btn" href="<?= url('assets/app/loom-lustre.apk') ?>" download><?= icon('phone', 18) ?> Download for Android</a></div></div><?php endif; ?>
+<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="ftr-app"><div class="wrap ftr-app-in">
+  <div class="ftr-app-ph" aria-hidden="true"><div class="ph-fr"><i class="ph-notch"></i><div class="ph-sc"><img src="<?= url('assets/img/icon-192.png') ?>" alt="" width="64" height="64"><b><?= e(S('shop_name')) ?></b><small>Fashion &amp; Beauty</small><span class="ph-bar"></span><span class="ph-bar s"></span><span class="ph-grid"><i></i><i></i><i></i><i></i></span></div></div></div>
+  <div class="ftr-app-t"><small class="ftr-app-k">The <?= e(S('shop_name')) ?> App</small><h3>Shop faster on your phone</h3><p>অ্যাপে আরো সহজে কেনাকাটা: same shop, same prices.</p>
+    <ul><li><?= icon('check', 15) ?>Opens in one tap</li><li><?= icon('check', 15) ?>Track your orders</li><li><?= icon('check', 15) ?>Cash on delivery</li></ul>
+    <div class="st-bs">
+      <a class="st-b" href="<?= $apk ?>" download><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#3ddc84" d="M6 18c0 .55.45 1 1 1h1v3.5a1.5 1.5 0 0 0 3 0V19h2v3.5a1.5 1.5 0 0 0 3 0V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8A1.5 1.5 0 0 0 2 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 3.5 8zm17 0A1.5 1.5 0 0 0 19 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 20.5 8zm-4.97-5.84 1.3-1.3a.5.5 0 0 0-.7-.7l-1.48 1.48A5.9 5.9 0 0 0 12 1c-.96 0-1.86.23-2.66.63L7.85.15a.5.5 0 0 0-.7.7l1.31 1.31A5.97 5.97 0 0 0 6 7h12a5.97 5.97 0 0 0-2.47-4.84zM10 5H9V4h1v1zm5 0h-1V4h1v1z"/></svg><span><small>Download now</small><b>Android App</b></span></a>
+      <span class="st-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#34a853" d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#fbbc04" d="m17.2 8.6-3.4 3.4 3.4 3.4 3.9-2.2c.8-.5.8-1.7 0-2.2l-3.9-2.4z"/><path fill="#4285f4" d="M13.8 12 3.6 22.2c.3.2.8.2 1.2 0l12.4-6.8-3.4-3.4z"/><path fill="#ea4335" d="M13.8 12 17.2 8.6 4.8 1.8c-.4-.2-.9-.2-1.2 0L13.8 12z"/></svg><span><small>Coming soon on</small><b>Google Play</b></span></span>
+      <span class="st-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="6" y="1.5" width="12" height="21" rx="2.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M10.5 4h3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="19" r="1" fill="#fff"/></svg><span><small>Coming soon on</small><b>App Store</b></span></span>
+    </div></div>
+</div></section><?php endif; ?>
 <footer class="ftr">
   <div class="wrap ftr-in">
     <div class="ftr-brand">
@@ -208,6 +229,7 @@ function page_foot(): void {
   else { $l = []; foreach ($cats as $c) $l[] = [$c['name'], 'c/' . $c['slug']]; $fgrid['Luxe'] = $l; }
   foreach (['intl' => 'Top Brands', 'bd' => 'Bangladeshi Brands'] as $o => $t) { $l = []; foreach ($fbs as $bs => $b) if ($b['origin'] === $o || (ll_lux() && $o === 'intl')) $l[] = [$b['name'], 'brand/' . $bs]; if ($l) $fgrid[$t] = array_slice($l, 0, 12); } ?>
   <?php if ($fgrid && empty($GLOBALS['ll_pdp'])): ?><div class="wrap ftr-grid"><?php foreach ($fgrid as $t => $l): ?><div><h5><?= e($t) ?></h5><?php foreach ($l as [$n, $u]): ?><a href="<?= url($u) ?>"><?= e($n) ?></a><?php endforeach; ?></div><?php endforeach; ?></div><?php endif; ?>
+  <div class="ftr-pay wrap"><small>We accept</small><?= pay_badges() ?><small class="ftr-sec"><?= icon('shield', 14) ?>Secure checkout</small></div>
   <div class="ftr-b wrap">
     <span>© <?= date('Y') ?> <?= e(S('shop_name')) ?>. All rights reserved.</span>
     <span class="credit"><small class="cr-l">Designed &amp; developed by</small><span class="cr-g"><a class="cr" href="https://www.linkedin.com/in/abid-islam-a926ab2b5/" target="_blank" rel="noopener"><i class="cr-in" aria-hidden="true">in</i>Abid Islam</a> <a class="cr" href="https://boostnixmedia.com" target="_blank" rel="noopener"><i class="cr-b" aria-hidden="true">B</i>Boostnix Media</a></span></span>

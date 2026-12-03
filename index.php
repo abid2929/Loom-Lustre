@@ -832,7 +832,7 @@ case 'checkout':
         if (S('online_on') === '1') { require_once __DIR__ . '/inc/pay.php'; if (ll_ssl_ready()) $pm = ['online' => ['Pay online: bKash, Nagad, Rocket or card', 'Pay securely on the next page (SSLCommerz).']] + $pm; }
         if (!$pm) $pm['cod'] = ['Cash on delivery', 'Pay when you receive your order.'];
         $first = true; foreach ($pm as $k => [$n, $d]): ?>
-        <label class="radio"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span><b><?= e($n) ?></b><small><?= e($d) ?></small></span></label>
+        <label class="radio"><input type="radio" name="payment" value="<?= $k ?>" <?= $first ? 'checked' : '' ?>><span><b><?= e($n) ?></b><small><?= e($d) ?></small><?= $k === 'online' ? pay_badges(['visa', 'mc', 'amex', 'bkash', 'nagad', 'rocket']) : '' ?></span></label>
         <?php $first = false; endforeach; ?>
       </fieldset>
       <div class="trx" id="trxBox" hidden><p><?= e(S('pay_note')) ?></p><label>Transaction ID<input name="trx" autocomplete="off" placeholder="e.g. 8N7A6XK2LM"></label></div>
