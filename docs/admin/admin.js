@@ -18,6 +18,7 @@ const I = {
   dl: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>', bk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="m6 9 6 6 6-6"/>', bag: '<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>', coins: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>', paw: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M12 12c-3 0-5 3-5 5s2 3 5 3 5-1 5-3-2-5-5-5z"/>', refresh: '<path d="M20 11a8 8 0 1 0-2 5.3M20 4v7h-7"/>', wa: '<path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'
 };
@@ -247,15 +248,26 @@ function donut(parts) {
 /* ---------- orders ---------- */
 function orderTable(list, opts = {}) {
   if (!list.length) return '<div class="empty">No orders here yet.</div>';
-  return `<div class="tw"><table class="tbl"><thead><tr>${opts.sel ? "<th></th>" : ""}<th>Order no</th><th>Customer</th><th>Delivery address</th><th>Amount & payment</th><th>Status</th><th>Order date</th><th>Action</th></tr></thead><tbody>${list.map(o => `<tr>
-   ${opts.sel ? `<td><input type="checkbox" class="osel" value="${esc(o.no)}" style="width:16px;height:16px"></td>` : ""}
-   <td><a class="on-no" href="#orders/${esc(o.no)}" style="text-decoration:none">${esc(o.no)}</a>${o.src && o.src !== "website" ? `<br><span class="tag">${esc(o.src)}</span>` : ""}</td>
-   <td><b>${esc(o.name)}</b><br><span class="mu sm">${ic("phone", "width:12px;height:12px")} ${esc(o.phone)}</span></td>
-   <td style="max-width:260px">${esc(o.address)}<br><span class="mu sm">${o.area === "out" ? "Outside Dhaka" : "Inside Dhaka"}</span></td>
-   <td><b>${tk(o.total)}</b><br><span class="sm" style="color:var(--gr)">${o.pay === "cod" ? "Cash on delivery" : esc(o.pay)}${o.paid ? " · Paid" : ""}</span></td>
-   <td>${statusPill(o.status)}${o.courier ? `<br><span class="tag v">${esc(o.courier.code || "Courier")}</span>` : ""}</td>
-   <td class="mu sm">${dt(o.t)}</td>
-   <td><div class="acts"><button title="View" onclick="viewOrder('${esc(o.no)}')">${ic("eye")}</button><button title="Print invoice" onclick="invoice('${esc(o.no)}')">${ic("print")}</button></div></td></tr>`).join("")}</tbody></table></div>`;
+  const all = DB.orders || [], hist = {};
+  all.forEach(o => { const h = hist[o.phone] = hist[o.phone] || { n: 0, ok: 0, bad: 0 }; h.n++; if (o.status === "delivered") h.ok++; if (o.status === "cancelled" || o.status === "returned") h.bad++; });
+  const d2 = t => { const d = new Date(typeof t === "number" ? t * 1000 : String(t).replace(" ", "T")); return isNaN(d) ? [esc(t), ""] : [d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })] };
+  const payL = o => o.pay === "cod" ? "COD" : o.pay === "online" ? "Online" : (o.pay || "").replace(/^./, c => c.toUpperCase());
+  return `<div class="olx">${list.map(o => { const h = hist[o.phone] || { n: 1, ok: 0, bad: 0 }, fin = h.ok + h.bad, pc = fin ? Math.round(h.ok / fin * 100) : null, [dd, tt] = d2(o.t), it = (o.items || [])[0] || {}, more = (o.items || []).length - 1;
+    return `<div class="olr os-${esc(o.status)}">
+   ${opts.sel ? `<label class="olr-c"><input type="checkbox" class="osel" value="${esc(o.no)}"></label>` : ""}
+   <div class="olr-no"><a href="#orders/${esc(o.no)}" onclick="viewOrder('${esc(o.no)}');return false">${esc(o.no)}</a>${o.src && o.src !== "website" ? `<span class="tag">${esc(o.src)}</span>` : ""}</div>
+   <div class="olr-im" onclick="viewOrder('${esc(o.no)}')">${it.i ? `<img src="${esc(imgSrc(it.i))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ""}${more > 0 ? `<b>+${more}</b>` : ""}</div>
+   <div class="olr-cu"><b>${esc(o.name)}</b><span class="olr-ad">${ic("pin", "width:13px;height:13px")} ${esc(o.address)}</span><span class="olr-it">${esc(it.n || "")}${it.v ? " · " + esc(it.v) : ""}${it.q > 1 ? " × " + it.q : ""}</span></div>
+   <div class="olr-ph"><b>${esc(o.phone)}</b><span><a class="olr-wa" target="_blank" rel="noopener" href="https://wa.me/88${esc(o.phone)}">${ic("wa", "width:14px;height:14px")} Chat</a><a class="olr-call" href="tel:${esc(o.phone)}">${ic("phone", "width:13px;height:13px")} Call</a></span><em class="olr-sr ${pc === null ? "nw" : pc >= 80 ? "ok" : pc >= 50 ? "md" : "bd"}" title="Delivered ${h.ok} of ${fin} finished orders from this number">${pc === null ? (h.n > 1 ? h.n + " orders" : "New customer") : pc + "% delivered"}</em></div>
+   <div class="olr-am"><b>${tk(o.total)}</b><span class="olr-pay ${o.pay === "cod" ? "cod" : "mb"}">${esc(payL(o))}${o.trx ? " · " + esc(o.trx) : ""}</span><select onchange="quickOrder('${esc(o.no)}',{paid:this.value==='1'},this)"><option value="0" ${o.paid ? "" : "selected"}>${o.pay === "cod" ? "Due (COD)" : "Not received"}</option><option value="1" ${o.paid ? "selected" : ""}>Paid</option></select></div>
+   <div class="olr-dt">${ic("calendar", "width:13px;height:13px")} ${dd}<span>${ic("clock", "width:13px;height:13px")} ${tt}</span></div>
+   <div class="olr-st">${statusPill(o.status)}${o.courier ? `<span class="tag v">${esc(o.courier.code || "Courier")}</span>` : ""}<select onchange="quickOrder('${esc(o.no)}',{status:this.value},this)">${Object.keys(STATUS).map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${STATUS[s]}</option>`).join("")}</select></div>
+   <div class="olr-ac"><button title="View" onclick="viewOrder('${esc(o.no)}')">${ic("eye")}</button>${can("courier") && !o.courier && !["cancelled", "delivered", "returned"].includes(o.status) ? `<button class="g" title="Send to courier" onclick="sendCourier('${esc(o.no)}',this)">${ic("truck")}</button>` : `<button class="g off" title="${o.courier ? "Already sent to courier" : "Courier not needed"}" disabled>${ic("truck")}</button>`}<button title="Print invoice" onclick="invoice('${esc(o.no)}')">${ic("print")}</button></div>
+  </div>` }).join("")}</div>`;
+}
+async function quickOrder(no, ch, el) {
+  if (el) el.disabled = true; const j = await api("order_update", { no, ...ch }); if (el) el.disabled = false;
+  if (j.error) return toast(j.error); toast("Order updated ✓"); await load("orders", true); bell(); route();
 }
 async function Orders(V, no) {
   title("Orders"); const O = await load("orders", true); let f = sessionStorage.getItem("of") || "all", q = "";
