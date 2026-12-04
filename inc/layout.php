@@ -160,7 +160,7 @@ function site_header(): void {
     <script>try{if(!localStorage.getItem('llLxTip'))document.getElementById('lxTip').hidden=false}catch(e){}</script><?php endif; ?>
     <nav class="hdr-act">
       <div class="nk-acc only-d"><a class="icon-btn" href="<?= url('login') ?>" aria-label="Account"><?= icon('user') ?><span>Account</span></a>
-        <div class="nk-acc-p"><b>Welcome</b><small>To see your orders and wishlist</small><a class="btn" href="<?= url('login') ?>" data-acc-btn>Login / Signup Now <?= icon('chev', 14) ?></a><hr><a href="<?= url('track') ?>"><?= icon('bag', 17) ?>Orders</a><a href="<?= url('wishlist') ?>"><?= icon('heart', 17) ?>Wishlist</a><a href="<?= e(wa_link('Hi ' . S('shop_name') . ', I need help.')) ?>" target="_blank" rel="noopener"><?= icon('phone', 17) ?>Help</a></div></div>
+        <div class="nk-acc-p"><b>Welcome</b><small>To see your orders and wishlist</small><a class="btn" href="<?= url('login') ?>" data-acc-btn>Login / Signup Now <?= icon('chev', 14) ?></a><hr><a href="<?= url('track') ?>"><?= icon('bag', 17) ?>Orders</a><a href="<?= url('wishlist') ?>"><?= icon('heart', 17) ?>Wishlist</a><a href="<?= wa_on() ? e(wa_link('Hi ' . S('shop_name') . ', I need help.')) . '" target="_blank" rel="noopener' : url('contact') ?>"><?= icon('phone', 17) ?>Help</a></div></div>
       <a class="icon-btn" href="<?= url('wishlist') ?>" aria-label="Wishlist"><?= icon('heart') ?><span class="only-d">Wishlist</span><i class="cnt" data-wish-count hidden>0</i></a>
       <a class="icon-btn" href="<?= url('cart') ?>" data-bag aria-label="Shopping bag"><?= icon('bag') ?><span class="only-d">Cart</span><i class="cnt" data-cart-count hidden>0</i></a>
     </nav>
@@ -208,7 +208,7 @@ function page_foot(): void {
   <div class="fh-i"><i><?= icon('cash', 18) ?></i><span><small>Pay when it arrives</small><b>Cash on delivery, all Bangladesh</b></span></div>
   <div class="fh-r"><?php if (wa_on()): ?><a class="fh-b" href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a class="fh-b" href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">BDT</button><button type="button" data-cur="usd">USD</button></span></div>
 </div></div>
-<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="app2"><div class="wrap app2-in">
+<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk') && !in_array(trim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/'), ['checkout', 'cart'], true) && !preg_match('~/(checkout|cart)$~', parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="app2"><div class="wrap app2-in">
   <div class="app2-t">
     <small class="app2-k"><?= e(S('shop_name')) ?> App</small>
     <h3>Your wardrobe,<br><em>one tap away.</em></h3>
@@ -279,7 +279,7 @@ function page_foot(): void {
 <div class="bagd" id="bagd" hidden><div class="bagd-bg" data-bag-x></div><aside class="bagd-p" role="dialog" aria-modal="true" aria-label="Bag">
   <header><b>Bag <small data-bag-n></small></b><button type="button" data-bag-x aria-label="Close bag"><?= icon('close', 22) ?></button></header>
   <div class="bagd-l" data-bag-l></div>
-  <footer data-bag-f hidden><div class="row"><span>Subtotal</span><b data-bag-sub></b></div><small>Delivery charge is added at checkout. Cash on delivery available.</small><a class="btn block" href="<?= url('checkout') ?>">Proceed to Checkout</a><a class="link" href="<?= url('cart') ?>">View full bag</a><div class="pdp-pay"><?= pay_badges() ?></div></footer>
+  <footer data-bag-f hidden><?php if ((int)S('free_over') > 0): ?><div class="bagd-fr" data-bag-fr data-over="<?= (int)S('free_over') ?>"><p></p><i><b></b></i></div><?php endif; ?><div class="row"><span>Subtotal</span><b data-bag-sub></b></div><small data-bag-dn>Delivery charge is added at checkout. Cash on delivery available.</small><a class="btn block" href="<?= url('checkout') ?>">Proceed to Checkout</a><a class="link" href="<?= url('cart') ?>">View full bag</a><div class="pdp-pay"><?= pay_badges() ?></div></footer>
 </aside></div>
 <button type="button" class="totop" id="totop" aria-label="Back to top" hidden onclick="scrollTo({top:0,behavior:'smooth'})"><?= icon('chev', 20) ?></button>
 <script>window.LL={base:<?= json_encode(base_url()) ?>,cur:<?= json_encode(S('currency'), JSON_UNESCAPED_UNICODE) ?>,demo:<?= defined('LL_DEMO') ? 'true' : 'false' ?>,wa:<?= json_encode(wa_link('')) ?>,usd:<?= json_encode((float)(S('usd_rate') ?: 122)) ?>};</script>

@@ -60,6 +60,7 @@
         return '<div class="bagd-i"><a href="' + esc(p.url) + '"><img src="' + esc(p.img) + '" alt="" width="80" height="100" loading="lazy"></a><div><a href="' + esc(p.url) + '" class="nm">' + esc(p.name) + '</a>' + (i.shade ? '<small>' + esc(i.shade) + '</small>' : '') +
           '<div class="pr"><b>' + money(p.price) + '</b>' + (p.old > p.price ? '<s>' + money(p.old) + '</s>' : '') + '</div><div class="qt"><button type="button" data-bq="' + k + '" data-d="-1" aria-label="Less">−</button><span>' + i.qty + '</span><button type="button" data-bq="' + k + '" data-d="1" aria-label="More">+</button><button type="button" class="rm" data-bq="' + k + '" data-d="0">Remove</button></div></div></div>'; }).join('');
       $('[data-bag-sub]', bagd).textContent = money(sub); F.hidden = false;
+      var fr = $('[data-bag-fr]', bagd); if (fr) { var ov = +fr.getAttribute('data-over'); fr.querySelector('p').innerHTML = sub >= ov ? '<b>Yay!</b> You get free delivery.' : 'Add <b>' + money(ov - sub) + '</b> more for free delivery'; fr.querySelector('i b').style.width = Math.min(100, Math.round(sub * 100 / ov)) + '%'; fr.classList.toggle('ok', sub >= ov); var dn = $('[data-bag-dn]', bagd); if (dn) dn.textContent = sub >= ov ? 'Free delivery all over Bangladesh. Cash on delivery available.' : 'Delivery charge is added at checkout. Cash on delivery available.'; }
     }).catch(function () { L.innerHTML = '<p class="loading">Could not load the bag. <a href="' + B + 'cart">Open bag page</a></p>'; });
   }
   function bagOpen() { if (!bagd) return false; bagd.hidden = false; document.body.style.overflow = 'hidden'; requestAnimationFrame(function () { bagd.classList.add('on'); }); bagRender(); return true; }
@@ -285,7 +286,7 @@
   /* ---------- card buttons ---------- */
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-add]');
-    if (a) { addToCart(a.getAttribute('data-add'), 1, ''); toast('Added to your bag <a href="' + B + 'cart">View bag</a>'); return; }
+    if (a) { addToCart(a.getAttribute('data-add'), 1, ''); toast('Added to your bag <a href="' + B + 'cart" data-bag>View bag</a>'); return; }
     var w = e.target.closest('[data-wish]');
     if (w) {
       var id = +w.getAttribute('data-wish'), wl = load('ll_wish'), i = wl.indexOf(id);
@@ -319,7 +320,7 @@
     $$('[data-q]').forEach(function (b) {
       b.addEventListener('click', function () { var v = (+qty.value || 1) + (+b.getAttribute('data-q')); qty.value = Math.max(1, Math.min(+qty.max || 20, v)); });
     });
-    $$('[data-add-pdp]').forEach(function (b) { b.addEventListener('click', function () { addToCart(pid, qty.value, shade); toast('Added to your bag <a href="' + B + 'cart">View bag</a>'); }); });
+    $$('[data-add-pdp]').forEach(function (b) { b.addEventListener('click', function () { addToCart(pid, qty.value, shade); toast('Added to your bag <a href="' + B + 'cart" data-bag>View bag</a>'); }); });
     $$('[data-buy-now]').forEach(function (b) { b.addEventListener('click', function () { addToCart(pid, qty.value, shade); location.href = B + 'checkout'; }); });
     $$('.g-thumbs button').forEach(function (b) {
       b.addEventListener('click', function () { $$('.g-thumbs button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); $('#gMain').src = b.getAttribute('data-img'); });
@@ -395,7 +396,7 @@
       el.innerHTML = d.c.map(function (it, i) { var p = d.m[it.id]; sub += p.price * it.qty; return lineHtml(it, p, i); }).join('');
       var s = $('#cartSum'); s.hidden = false; $('[data-sub]', s).textContent = money(sub);
       var fr = $('[data-free]', s);
-      if (fr) { var over = +fr.getAttribute('data-over'); fr.textContent = sub >= over ? 'You get free delivery!' : 'Add ' + money(over - sub) + ' more for free delivery.'; }
+      if (fr) { var over = +fr.getAttribute('data-over'); fr.textContent = sub >= over ? 'You get free delivery!' : 'Add ' + money(over - sub) + ' more for free delivery.'; var cd = $('[data-cdel]', s); if (cd) cd.textContent = sub >= over ? 'Free' : 'Added at checkout'; }
     }).catch(function () { el.innerHTML = '<p class="err">Could not load your bag. Please refresh the page.</p>'; });
   }
   var cl = $('#cartList');
@@ -439,7 +440,7 @@
       var free = +co.getAttribute('data-free'), del = free > 0 && sub >= free ? 0 : +co.getAttribute(area === 'out' ? 'data-out' : 'data-in');
       var dc = (cpOk && cpOk.sub === sub) ? cpOk.off : 0; if (cpOk && cpOk.sub !== sub) { cpCheck(cpOk.code, true); }
       var dr = $('[data-disc-row]'); if (dr) { dr.hidden = !dc; if (dc) { $('[data-disc]').textContent = '−' + money(dc); $('[data-disc-code]').textContent = cpOk.code; } }
-      $('[data-sub]').textContent = money(sub); $('[data-del]').textContent = del ? money(del) : 'Free'; $('[data-total]').textContent = money(sub - dc + del);
+      var cs = $('#coSum') || document; $('[data-sub]', cs).textContent = money(sub); $('[data-del]', cs).textContent = del ? money(del) : 'Free'; $('[data-total]').textContent = money(sub - dc + del);
     };
     var cpOk = null, cpMsg = $('#cpMsg');
     var curSub = function () { var t = 0; if (data) data.c.forEach(function (it) { t += data.m[it.id].price * it.qty; }); return t; };

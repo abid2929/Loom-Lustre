@@ -2079,3 +2079,21 @@ a.app2-b{background:#fff;color:#111;border-color:#fff;box-shadow:0 10px 30px rgb
  .app2-nt{padding:9px 14px 9px 9px;border-radius:14px;gap:9px}.app2-nt i{width:30px;height:30px;border-radius:9px}.app2-nt b{font-size:12.5px}.app2-nt small{font-size:11px}
  .app2-nt.n1{left:16px;top:10px}.app2-nt.n2{left:auto;right:16px;top:80px}}
 @media (max-width:480px){.app2-v{height:380px}.ph3.front{width:180px;left:calc(50% - 90px)}.ph3.back{width:160px;left:calc(50% - 205px)}.ph3.side{width:160px;left:calc(50% + 45px)}}
+/* v2.0.8: toast sits above the phone sticky buy bar */
+@media (max-width:860px){body:has(.sticky-buy) .toast{bottom:calc(140px + env(safe-area-inset-bottom))}}
+body.lxm .nk-about ul a{color:#fff}
+.bagd-fr{margin:0 0 12px;padding:10px 12px;background:#faf5f2;border:1px solid var(--line);border-radius:6px}
+.bagd-fr p{margin:0 0 7px;font-size:13px;color:var(--ink2)}
+.bagd-fr p b{color:var(--ink)}
+.bagd-fr i{display:block;height:5px;border-radius:5px;background:#eadfda;overflow:hidden}
+.bagd-fr i b{display:block;height:100%;width:0;background:#9e1b34;border-radius:5px;transition:width .4s}
+.bagd-fr.ok i b{background:#1f8a4c}
+body.lxm .bagd-fr{background:#252122;border-color:#3a3435}
+body.lxm .bagd-fr p,body.lxm .bagd-fr p b{color:#ece6e2}
+body.lxm .bagd-fr i{background:#3a3435}
+body.lxm .bagd-fr i b{background:#fff}
+body.lxm .bagd-fr.ok i b{background:#3fbf7a}
+body.lxm .bagd .btn:not(.ghost),body.lxm .nk-acc-p .btn,body.lxm .bagd-e .btn{background:#fff;color:#1c191a;border-color:#fff}
+body.lxm .bagd .btn:not(.ghost):hover{background:#ece6e2}
+.sticky-buy{background:#fffdfb}
+@media(max-width:860px){.cart-in:has(#coForm) #coSum{order:-1}}

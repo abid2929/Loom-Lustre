@@ -798,7 +798,7 @@ case 'cart':
     <aside class="summary" id="cartSum" hidden>
       <h2>Order summary</h2>
       <div class="row"><span>Subtotal</span><b data-sub></b></div>
-      <div class="row muted"><span>Delivery</span><span>Added at checkout</span></div>
+      <div class="row muted"><span>Delivery</span><span data-cdel>Added at checkout</span></div>
       <?php if ((int)S('free_over') > 0): ?><p class="free-note" data-free data-over="<?= (int)S('free_over') ?>"></p><?php endif; ?>
       <a class="btn block" href="<?= url('checkout') ?>">Checkout</a>
       <a class="link" href="<?= url('shop') ?>">Continue shopping</a>
