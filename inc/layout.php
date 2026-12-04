@@ -229,7 +229,9 @@ function page_foot(): void {
     <div class="app2-glow"></div>
     <div class="ph3 back"><i class="ph3-btn"></i><div class="ph3-sc"><img src="<?= url('assets/img/app/shot-luxe.webp') ?>" alt="" loading="lazy" width="260" height="563"></div><i class="ph3-isl"></i></div>
     <div class="ph3 front"><i class="ph3-btn"></i><div class="ph3-sc"><img src="<?= url('assets/img/app/shot-fashion.webp') ?>" alt="" loading="lazy" width="260" height="563"></div><i class="ph3-isl"></i></div>
-    <div class="app2-chip"><img src="<?= url('assets/img/icon-192.png') ?>" alt="" width="40" height="40"><span><b><?= e(S('shop_name')) ?></b><small>Fashion &amp; Beauty</small></span></div>
+    <div class="ph3 side"><i class="ph3-btn"></i><div class="ph3-sc"><img src="<?= url('assets/img/app/shot-product.webp') ?>" alt="" loading="lazy" width="260" height="563"></div><i class="ph3-isl"></i></div>
+    <div class="app2-nt n1"><i><?= icon('truck', 18) ?></i><span><b>Your order is on the way</b><small><?= e(S('shop_name')) ?> · now</small></span></div>
+    <div class="app2-nt n2"><i class="ok"><?= icon('check', 18) ?></i><span><b>Order confirmed</b><small>Cash on delivery</small></span></div>
   </div>
 </div></section><?php endif; ?>
 <footer class="ftr">

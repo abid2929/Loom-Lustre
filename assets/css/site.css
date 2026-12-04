@@ -2062,3 +2062,20 @@ a.app2-b{background:#fff;color:#111;border-color:#fff;box-shadow:0 10px 30px rgb
 @media (max-width:860px){.ph3{width:210px;border-radius:42px;padding:9px}.ph3-sc,.ph3::after{border-radius:34px}.ph3::after{inset:9px}.ph3-isl{width:70px;height:20px;top:17px}.ph3-isl::after{width:8px;height:8px;top:6px;right:10px}
  .ph3.front{left:calc(50% - 20px);bottom:-90px}.ph3.back{width:190px;left:calc(50% - 185px);bottom:-130px}}
 @media (max-width:480px){.ph3{width:180px}.ph3.front{left:calc(50% - 15px)}.ph3.back{width:165px;left:calc(50% - 160px)}}
+/* fill the empty middle: 3 phones + notification cards */
+.app2-in{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.app2-v{height:560px}
+.ph3.front{left:calc(50% - 131px);bottom:-60px;z-index:3}
+.ph3.back{left:calc(50% - 330px);bottom:-110px;width:240px;z-index:2}
+.ph3.side{left:calc(50% + 110px);bottom:-110px;width:240px;z-index:2}
+.ph3.side .ph3-sc{background:#1c191a;filter:brightness(.92)}
+.app2-nt{position:absolute;z-index:4;display:flex;align-items:center;gap:12px;padding:12px 18px 12px 12px;border-radius:18px;background:rgba(255,255,255,.96);color:#1f1a19;box-shadow:0 20px 40px rgba(0,0,0,.35);white-space:nowrap}
+.app2-nt i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#9e1b34;color:#fff;flex:none}.app2-nt i.ok{background:#1f8a4c}
+.app2-nt span{display:flex;flex-direction:column;line-height:1.25}.app2-nt b{font-size:14px}.app2-nt small{font-size:12px;color:#7b6e69}
+.app2-nt.n1{left:calc(50% - 360px);top:70px}
+.app2-nt.n2{left:calc(50% + 150px);top:150px}
+@media (max-width:1200px){.ph3.back{left:calc(50% - 290px)}.ph3.side{left:calc(50% + 70px)}.app2-nt.n1{left:calc(50% - 300px)}.app2-nt.n2{left:calc(50% + 90px)}}
+@media (max-width:860px){.app2-in{grid-template-columns:1fr}.app2-v{height:430px}.ph3.front{left:calc(50% - 105px);bottom:-80px}.ph3.back{width:190px;left:calc(50% - 250px);bottom:-120px}.ph3.side{width:190px;left:calc(50% + 60px);bottom:-120px}
+ .app2-nt{padding:9px 14px 9px 9px;border-radius:14px;gap:9px}.app2-nt i{width:30px;height:30px;border-radius:9px}.app2-nt b{font-size:12.5px}.app2-nt small{font-size:11px}
+ .app2-nt.n1{left:16px;top:10px}.app2-nt.n2{left:auto;right:16px;top:80px}}
+@media (max-width:480px){.app2-v{height:380px}.ph3.front{width:180px;left:calc(50% - 90px)}.ph3.back{width:160px;left:calc(50% - 205px)}.ph3.side{width:160px;left:calc(50% + 45px)}}
