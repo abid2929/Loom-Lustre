@@ -5,6 +5,7 @@ require_once __DIR__ . '/nk.php';
 function icon(string $n, int $s = 22): string {
     $p = [
         'search' => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'cats' => '<circle cx="7.5" cy="7.5" r="3.2"/><path d="M16.5 4.2l3.3 3.3-3.3 3.3-3.3-3.3z"/><circle cx="7.5" cy="16.5" r="3.2"/><circle cx="16.5" cy="16.5" r="3.2"/>',
         'tag' => '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/>',
         'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
@@ -201,17 +202,35 @@ function page_foot(): void {
     <div><?= icon('return', 28) ?><b>Easy Exchange</b><span>If anything is wrong</span></div>
   </div>
 </section>
-<div class="ftr-help"><div class="wrap"><div><b>For any help, you may call us<?= wa_on() ? ' or WhatsApp us' : '' ?></b><small>Every day, 10 am to 10 pm (Bangladesh time) · Cash on delivery all over Bangladesh</small></div><div><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 16) ?><?= e(S('phone')) ?></a><?php endif; ?><?php if (wa_on()): ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">BDT</button><button type="button" data-cur="usd">USD</button></span></div></div></div>
-<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="ftr-app"><div class="wrap ftr-app-in">
-  <div class="ftr-app-ph" aria-hidden="true"><div class="ph-fr"><i class="ph-notch"></i><div class="ph-sc"><img src="<?= url('assets/img/icon-192.png') ?>" alt="" width="64" height="64"><b><?= e(S('shop_name')) ?></b><small>Fashion &amp; Beauty</small><span class="ph-bar"></span><span class="ph-bar s"></span><span class="ph-grid"><i></i><i></i><i></i><i></i></span></div></div></div>
-  <div class="ftr-app-t"><small class="ftr-app-k">The <?= e(S('shop_name')) ?> App</small><h3>Shop faster on your phone</h3><p>অ্যাপে আরো সহজে কেনাকাটা: same shop, same prices.</p>
-    <ul><li><?= icon('check', 15) ?>Opens in one tap</li><li><?= icon('check', 15) ?>Track your orders</li><li><?= icon('check', 15) ?>Cash on delivery</li></ul>
-    <div class="st-bs">
-      <a class="st-b" href="<?= $apk ?>" download><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#3ddc84" d="M6 18c0 .55.45 1 1 1h1v3.5a1.5 1.5 0 0 0 3 0V19h2v3.5a1.5 1.5 0 0 0 3 0V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8A1.5 1.5 0 0 0 2 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 3.5 8zm17 0A1.5 1.5 0 0 0 19 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 20.5 8zm-4.97-5.84 1.3-1.3a.5.5 0 0 0-.7-.7l-1.48 1.48A5.9 5.9 0 0 0 12 1c-.96 0-1.86.23-2.66.63L7.85.15a.5.5 0 0 0-.7.7l1.31 1.31A5.97 5.97 0 0 0 6 7h12a5.97 5.97 0 0 0-2.47-4.84zM10 5H9V4h1v1zm5 0h-1V4h1v1z"/></svg><span><small>Download now</small><b>Android App</b></span></a>
-      <span class="st-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#34a853" d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#fbbc04" d="m17.2 8.6-3.4 3.4 3.4 3.4 3.9-2.2c.8-.5.8-1.7 0-2.2l-3.9-2.4z"/><path fill="#4285f4" d="M13.8 12 3.6 22.2c.3.2.8.2 1.2 0l12.4-6.8-3.4-3.4z"/><path fill="#ea4335" d="M13.8 12 17.2 8.6 4.8 1.8c-.4-.2-.9-.2-1.2 0L13.8 12z"/></svg><span><small>Coming soon on</small><b>Google Play</b></span></span>
-      <span class="st-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="6" y="1.5" width="12" height="21" rx="2.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M10.5 4h3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="19" r="1" fill="#fff"/></svg><span><small>Coming soon on</small><b>App Store</b></span></span>
-    </div></div>
-  <div class="ftr-app-ph r" aria-hidden="true"><div class="ph-fr"><i class="ph-notch"></i><div class="ph-sc ph-sc2"><span class="ph-top"><i></i><b>New In</b><i></i></span><span class="ph-grid"><i></i><i></i><i></i><i></i></span><span class="ph-btn">Add to Bag</span></div></div></div>
+<div class="ftr-help"><div class="wrap fh-in">
+  <div class="fh-i"><i><?= icon('phone', 18) ?></i><span><small>Need help? Call us<?= wa_on() ? ' or WhatsApp' : '' ?></small><?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= e(S('phone')) ?></a><?php else: ?><a href="<?= url('contact') ?>">Contact us</a><?php endif; ?></span></div>
+  <div class="fh-i"><i><?= icon('clock', 18) ?></i><span><small>Open every day</small><b>10 am to 10 pm</b></span></div>
+  <div class="fh-i"><i><?= icon('cash', 18) ?></i><span><small>Pay when it arrives</small><b>Cash on delivery, all Bangladesh</b></span></div>
+  <div class="fh-r"><?php if (wa_on()): ?><a class="fh-b" href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 16) ?>WhatsApp</a><?php endif; ?><a class="fh-b" href="<?= url('track') ?>"><?= icon('truck', 16) ?>Track order</a><span class="curx" role="group" aria-label="Currency"><button type="button" data-cur="bdt">BDT</button><button type="button" data-cur="usd">USD</button></span></div>
+</div></div>
+<?php if (is_file(LL_ROOT . '/assets/app/loom-lustre.apk')): $apk = url('assets/app/loom-lustre.apk'); ?><section class="app2"><div class="wrap app2-in">
+  <div class="app2-t">
+    <small class="app2-k"><?= e(S('shop_name')) ?> App</small>
+    <h3>Your wardrobe,<br><em>one tap away.</em></h3>
+    <p>অ্যাপে আরো সহজে কেনাকাটা করুন। Same shop, same prices, faster checkout.</p>
+    <ul class="app2-f">
+      <li><i><?= icon('bag', 17) ?></i><span><b>Faster checkout</b><small>Your address is saved</small></span></li>
+      <li><i><?= icon('truck', 17) ?></i><span><b>Track every order</b><small>From packing to your door</small></span></li>
+      <li><i><?= icon('heart', 17) ?></i><span><b>Wishlist everywhere</b><small>Save now, buy later</small></span></li>
+    </ul>
+    <div class="app2-bs">
+      <a class="app2-b" href="<?= $apk ?>" download><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="#3ddc84" d="M6 18c0 .55.45 1 1 1h1v3.5a1.5 1.5 0 0 0 3 0V19h2v3.5a1.5 1.5 0 0 0 3 0V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8A1.5 1.5 0 0 0 2 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 3.5 8zm17 0A1.5 1.5 0 0 0 19 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 20.5 8zm-4.97-5.84 1.3-1.3a.5.5 0 0 0-.7-.7l-1.48 1.48A5.9 5.9 0 0 0 12 1c-.96 0-1.86.23-2.66.63L7.85.15a.5.5 0 0 0-.7.7l1.31 1.31A5.97 5.97 0 0 0 6 7h12a5.97 5.97 0 0 0-2.47-4.84zM10 5H9V4h1v1zm5 0h-1V4h1v1z"/></svg><span><small>Download the</small><b>Android App</b></span></a>
+      <span class="app2-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#34a853" d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#fbbc04" d="m17.2 8.6-3.4 3.4 3.4 3.4 3.9-2.2c.8-.5.8-1.7 0-2.2l-3.9-2.4z"/><path fill="#4285f4" d="M13.8 12 3.6 22.2c.3.2.8.2 1.2 0l12.4-6.8-3.4-3.4z"/><path fill="#ea4335" d="M13.8 12 17.2 8.6 4.8 1.8c-.4-.2-.9-.2-1.2 0L13.8 12z"/></svg><span><small>Coming soon on</small><b>Google Play</b></span></span>
+      <span class="app2-b off" title="Coming soon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="6" y="1.5" width="12" height="21" rx="2.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M10.5 4h3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="19" r="1" fill="#fff"/></svg><span><small>Coming soon on</small><b>App Store</b></span></span>
+    </div>
+    <p class="app2-n"><?= icon('shield', 14) ?>Free · Safe download from our own website · Android 7+</p>
+  </div>
+  <div class="app2-v" aria-hidden="true">
+    <div class="app2-glow"></div>
+    <div class="ph3 back"><i class="ph3-btn"></i><div class="ph3-sc"><img src="<?= url('assets/img/app/shot-luxe.webp') ?>" alt="" loading="lazy" width="260" height="563"></div><i class="ph3-isl"></i></div>
+    <div class="ph3 front"><i class="ph3-btn"></i><div class="ph3-sc"><img src="<?= url('assets/img/app/shot-fashion.webp') ?>" alt="" loading="lazy" width="260" height="563"></div><i class="ph3-isl"></i></div>
+    <div class="app2-chip"><img src="<?= url('assets/img/icon-192.png') ?>" alt="" width="40" height="40"><span><b><?= e(S('shop_name')) ?></b><small>Fashion &amp; Beauty</small></span></div>
+  </div>
 </div></section><?php endif; ?>
 <footer class="ftr">
   <div class="wrap ftr-in">
