@@ -4,7 +4,7 @@
 
 # Loom & Lustre
 
-### Fashion & Beauty online shop for Bangladesh
+### Fashion, Beauty & Food online shop for Bangladesh
 
 Sarees and kurtis, westernwear, menswear, footwear, bags, jewellery, sunglasses, kids, activewear and sneakers, plus lipstick, skincare, makeup, fragrance, nails and body care, with cash on delivery all over Bangladesh.
 
@@ -13,7 +13,8 @@ Sarees and kurtis, westernwear, menswear, footwear, bags, jewellery, sunglasses,
 
 ![PHP 8](https://img.shields.io/badge/PHP-8.1%2B-777bb4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-no%20MySQL%20needed-003b57?logo=sqlite&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.5-c9a063)
+![Version](https://img.shields.io/badge/version-2.0.11-c9a063)
+![Android app](https://img.shields.io/badge/Android%20app-Play%20Store%20build%20ready-3ddc84?logo=android&logoColor=white)
 ![Phone ready](https://img.shields.io/badge/phone%20%2B%20PC-ready-2e7d32)
 
 <br>
@@ -21,6 +22,18 @@ Sarees and kurtis, westernwear, menswear, footwear, bags, jewellery, sunglasses,
 <img src=".github/screens/pc-home.webp" alt="Loom & Lustre home page" width="900">
 
 </div>
+
+---
+
+## What's new in v2.0.x (December 2026)
+
+- **Food department:** 42 products in 5 categories (chocolates, snacks, tea & coffee, honey & nuts, gift hampers), with food filters and pack/weight sizes.
+- **Country filter:** shop brands by country of origin.
+- **Product cards** with 2-3 photos slide on their own, so shoppers see more without tapping.
+- **Admin photo fitter:** every upload shows the best size, then you drag and zoom to crop it perfectly (products, categories, sliders, banners, Luxe top photo).
+- **Laptop scale:** pages fit 1024-1920px screens without looking oversized.
+- **Privacy page,** real Loom & Lustre logo as the site and app icon.
+- **Android app:** a signed Play Store build of the shop (it shows live site changes without a rebuild).
 
 ---
 
