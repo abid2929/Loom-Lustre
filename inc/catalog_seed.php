@@ -1,8 +1,8 @@
 <?php
 /* v1.9.2: adds the big catalogue (inc/catalog.csv, ~1,400 products in every section, photos from Pexels)
    once. Runs only one time (setting v20_cat); products with the same SKU are never added twice. */
-function ll_seed_catalog(PDO $pdo): int {
-    $f = __DIR__ . '/catalog.csv'; if (!is_file($f) || !($fp = fopen($f, 'r'))) return 0;
+function ll_seed_catalog(PDO $pdo, string $file = 'catalog.csv'): int {
+    $f = __DIR__ . '/' . $file; if (!is_file($f) || !($fp = fopen($f, 'r'))) return 0;
     $cats = []; foreach ($pdo->query('SELECT id, slug FROM categories') as $c) $cats[$c['slug']] = (int)$c['id'];
     $slugs = []; foreach ($pdo->query('SELECT slug FROM products') as $r) $slugs[$r['slug']] = 1;
     $have = []; foreach ($pdo->query("SELECT ext_id FROM products WHERE ext_id<>''") as $r) $have[$r['ext_id']] = 1;
@@ -22,5 +22,17 @@ function ll_seed_catalog(PDO $pdo): int {
         $n++;
     }
     $pdo->commit(); fclose($fp);
+    return $n;
+}
+
+/* v2.0.11: Food department (snacks & gift food). Adds its 5 categories once, then the products from inc/food.csv. */
+function ll_seed_food(PDO $pdo): int {
+    $cats = [['Chocolates', 'chocolates', 'Bars, truffles and gift boxes'], ['Biscuits & Snacks', 'snacks', 'Cookies, chips and party mixes'], ['Tea & Coffee', 'tea-coffee', 'Loose tea, green tea and coffee beans'], ['Honey, Dates & Nuts', 'honey-nuts', 'Pure honey, Medjool dates and nuts'], ['Gift Hampers', 'gift-hampers', 'Baskets and boxes ready to gift']];
+    $have = $pdo->prepare('SELECT 1 FROM categories WHERE slug=?'); $ins = $pdo->prepare('INSERT INTO categories(name,slug,tagline,image,sort) VALUES(?,?,?,?,?)');
+    $sort = (int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM categories')->fetchColumn();
+    foreach ($cats as [$n, $s, $t]) { $have->execute([$s]); if (!$have->fetchColumn()) $ins->execute([$n, $s, $t, '', ++$sort]); }
+    $n = ll_seed_catalog($pdo, 'food.csv');
+    // category photo = first photo of its first product
+    foreach ($cats as [, $s]) { $im = $pdo->prepare("SELECT p.images FROM products p JOIN categories c ON c.id=p.category_id WHERE c.slug=? ORDER BY p.id LIMIT 1"); $im->execute([$s]); $a = json_decode((string)$im->fetchColumn(), true); if ($a) $pdo->prepare("UPDATE categories SET image=? WHERE slug=? AND image=''")->execute([$a[0], $s]); }
     return $n;
 }

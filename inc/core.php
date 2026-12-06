@@ -123,6 +123,11 @@ function db(): PDO {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v20_cat','1')");
         require_once __DIR__ . '/catalog_seed.php'; ll_seed_catalog($pdo);
     }
+    // v2.0.11: Food department (snacks & gift food), added once
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v21_food'")->fetchColumn() && !defined('LL_DEMO') && (int)$pdo->query("SELECT COUNT(*) FROM categories WHERE slug='ethnic'")->fetchColumn() > 0) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v21_food','1')");
+        require_once __DIR__ . '/catalog_seed.php'; ll_seed_food($pdo);
+    }
     // v1.9.1: old beauty-only shop texts become fashion + beauty (only when the owner has not changed them)
     if (!$pdo->query("SELECT 1 FROM settings WHERE k='v19_text'")->fetchColumn()) {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v19_text','1')");

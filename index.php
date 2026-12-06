@@ -430,7 +430,12 @@ case 'luxe':
 <?php };
     ?>
 <div class="lx">
+  <?php if (!function_exists('ll_banners')) require_once LL_ROOT . '/inc/admin_data.php'; $lxb = null; foreach (ll_banners() as $b) if (!empty($b['on']) && ($b['page'] ?? '') === 'luxe' && ($b['img'] ?? '') !== '') { $lxb = $b; break; }
+  if ($lxb): $lk = (string)($lxb['link'] ?? ''); $lhref = $lk === '' ? url('c/lx-gowns') : (preg_match('~^https?://~', $lk) ? $lk : url(ltrim($lk, '#/'))); ?>
+  <section class="wrap lx-hero"><a href="<?= e($lhref) ?>"><img src="<?= e(img_url($lxb['img'])) ?>" sizes="100vw" alt="<?= e(($lxb['title'] ?? '') ?: 'Luxe store') ?>" width="1600" height="667" fetchpriority="high"><span><small><?= e(($lxb['kicker'] ?? '') ?: 'Introducing') ?></small><h1><?= e(($lxb['title'] ?? '') ?: S('shop_name') . ' LUXE') ?></h1><?php if (($lxb['text'] ?? '') !== ''): ?><span><?= e($lxb['text']) ?></span><?php endif; ?><i><?= e(($lxb['btn'] ?? '') ?: 'Shop Now') ?></i></span></a></section>
+  <?php else: ?>
   <section class="wrap lx-hero"><a href="<?= url('c/lx-gowns') ?>"><img src="<?= url('assets/img/b/lx-hero.webp') ?>" srcset="<?= url('assets/img/b/lx-hero-s.webp') ?> 900w, <?= url('assets/img/b/lx-hero.webp') ?> 2000w" sizes="100vw" alt="Luxe couture gowns and bridal wear" width="2000" height="1125" fetchpriority="high"><span><small>Introducing</small><h1><?= e(S('shop_name')) ?> <em>LUXE</em></h1><span>Designer bags, fine jewellery and couture</span><i>Shop Now</i></span></a></section>
+  <?php endif; ?>
 
   <section class="wrap lx-cats"><div class="lx-cats-in">
     <a class="lx-cat0" href="<?= url('luxe-all') ?>"><b>LUXE</b><small>EDIT</small></a>
@@ -616,15 +621,16 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
       if (count($f_cat) > 1 || $fc) echo $pop('fc', 'Category', $O($f_cat, fn($k) => $catn[$k] ?? $k), $fc);
       if (!ll_lux() || count($f_b) > 1) echo $pop('b', 'Brand', $O($f_b, fn($k) => ll_brands()[$k]['name'] ?? $k), $fb);
       if (count($f_ct) > 1 || $fct) echo $pop('cty', 'Country', $O($f_ct, fn($k) => $k), $fct);
-      echo $pop('sz', 'Size', $O($f_sz, fn($k) => $k), $fs, true, 'cols3');
+      $isFood = $list && !array_filter($list, fn($p) => !in_array((string)$p['cat_slug'], LL_DEPTS['food'][2], true));
+      echo $pop('sz', $isFood ? 'Weight / Pack' : 'Size', $O($f_sz, fn($k) => $k), $fs, true, $isFood ? '' : 'cols3');
       $po = []; foreach ($prs as $k => $l) if (!empty($f_pr[$k]) || $pr === $k) $po[] = [$k, $l, $f_pr[$k] ?? 0, '']; echo $pop('pr', 'Price', $po, $pr ? [$pr] : [], false);
       $po = []; foreach ([10, 20, 30, 40, 50] as $m) if (!empty($f_off[$m]) || $fo === $m) $po[] = [(string)$m, $m . '% and above', $f_off[$m] ?? 0, '']; echo $pop('off', 'Discount', $po, $fo ? [(string)$fo] : [], false);
       echo $pop('cur', 'Curations', $O($f_at['cur'], fn($k) => $k), $fat['cur']);
       $po = []; foreach ([7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days'] as $d => $l) if (!empty($f_nw[$d]) || $fn === $d) $po[] = [(string)$d, $l, $f_nw[$d] ?? 0, '']; echo $pop('nw', 'Launched In', $po, $fn ? [(string)$fn] : [], false);
-      echo $pop('col', 'Color', $O($f_col, fn($k) => ucfirst($k), fn($k) => '<i class="sw" style="background:' . LL_COLORS[$k] . '"></i>'), $fcol);
-      echo $pop('mat', 'Material', $O($f_at['mat'], fn($k) => $k), $fat['mat']);
+      if (!$isFood) echo $pop('col', 'Color', $O($f_col, fn($k) => ucfirst($k), fn($k) => '<i class="sw" style="background:' . LL_COLORS[$k] . '"></i>'), $fcol);
+      if (!$isFood) echo $pop('mat', 'Material', $O($f_at['mat'], fn($k) => $k), $fat['mat']);
       echo $pop('occ', 'Occasion', $O($f_at['occ'], fn($k) => $k), $fat['occ']);
-      echo $pop('pat', 'Pattern', $O($f_at['pat'], fn($k) => $k), $fat['pat']);
+      if (!$isFood) echo $pop('pat', 'Pattern', $O($f_at['pat'], fn($k) => $k), $fat['pat']);
       ?>
     </aside>
     <div class="lxl-main">
@@ -692,7 +698,7 @@ case 'p':
       </div>
       <?php endif; ?>
       <?php if ($sizes): ?>
-      <div class="opt"><span>Select Size: <b id="sizeName"><?= e($sizes[0]) ?></b><button type="button" class="sz-guide" onclick="document.getElementById('szg').hidden=false">Size Guide</button></span>
+      <?php $pFood = in_array((string)$p['cat_slug'], LL_DEPTS['food'][2], true); ?><div class="opt"><span><?= $pFood ? 'Pack' : 'Select Size' ?>: <b id="sizeName"><?= e($sizes[0]) ?></b><?php if (!$pFood): ?><button type="button" class="sz-guide" onclick="document.getElementById('szg').hidden=false">Size Guide</button><?php endif; ?></span>
         <div class="shades sizes"><?php foreach ($sizes as $i => $s): ?><button type="button" class="<?= $i === 0 ? 'on' : '' ?>" data-size="<?= e($s) ?>"><?= e($s) ?></button><?php endforeach; ?></div>
       </div>
       <?php endif; ?>

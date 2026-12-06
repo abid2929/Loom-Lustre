@@ -6,6 +6,7 @@ const LL_DEPTS = [
     'kids' => ['Kids', 'Shop for Boys, Girls and Babies', ['kids'], 'assets/img/p/kd-gent-set.webp', '#d8cbc1'],
     'home' => ['Home', 'Shop Bedding, Cushions, Lamps and Decor', ['home'], 'assets/img/p/hm-blush-bedding.webp', '#e6dfd3'],
     'beauty' => ['Beauty', 'Lipstick, Skincare, Makeup and More', ['lips', 'skincare', 'makeup', 'fragrance', 'nails', 'body'], 'assets/img/p/rose-trio.webp', '#eedfe2'],
+    'food' => ['Food', 'Chocolates, Snacks, Tea, Honey and Gift Hampers', ['chocolates', 'snacks', 'tea-coffee', 'honey-nuts', 'gift-hampers'], 'https://images.pexels.com/photos/20699855/pexels-photo-20699855.jpeg?auto=compress&cs=tinysrgb&w=700&h=875&fit=crop', '#efe3d6'],
 ];
 
 
@@ -90,7 +91,7 @@ function nk_discover(): array {
 function nk_cur_dept(string $active): string {
     if (preg_match('~^(?:d|all)/([a-z]+)~', $active, $m) && isset(nk_depts()[$m[1]])) return $m[1];
     if (preg_match('~^c/([a-z0-9-]+)~', $active, $m)) {
-        foreach (['women', 'men', 'kids', 'home', 'beauty'] as $k) if (isset(nk_depts()[$k]) && in_array($m[1], LL_DEPTS[$k][2], true)) return $k;
+        foreach (['women', 'men', 'kids', 'home', 'beauty', 'food'] as $k) if (isset(nk_depts()[$k]) && in_array($m[1], LL_DEPTS[$k][2], true)) return $k;
     }
     return isset(nk_depts()['women']) ? 'women' : (string)array_key_first(nk_depts());
 }

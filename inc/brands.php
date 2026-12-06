@@ -111,7 +111,7 @@ function ll_partners_table(): void {
 
 /** Brand home country (for the "Country" filter). Unknown brands fall back on origin: bd/house = Bangladesh. */
 const LL_BRAND_COUNTRY = [
- 'Bangladesh' => ['Aarong','Ajanta','Amin Jewellers',"Anjan's",'Apex','Bata','Bay','Bay Emporium','Biswa Rang','Cats Eye','Diamond World','Dorjibari','Easy','Ecstasy','Hatil','Infinity','Infinity Mega Mall','Jatra','Jennys','Kay Kraft','Le Reve','Lotto','Monno','Otobi','Parachute','Rang Bangladesh','Richman','RFL','Sailor','Sara Lifestyle','Shinepukur','Tangail Tanti','Twelve','Venus Jewellers','Yellow','Yellow Home','Loom & Lustre','Loom & Lustre Luxe'],
+ 'Bangladesh' => ['Aarong','Ajanta','Amin Jewellers',"Anjan's",'Apex','Bata','Bay','Bay Emporium','Biswa Rang','Cats Eye','Diamond World','Dorjibari','Easy','Ecstasy','Hatil','Infinity','Infinity Mega Mall','Jatra','Jennys','Kay Kraft','Le Reve','Lotto','Monno','Otobi','Parachute','Rang Bangladesh','Richman','RFL','Sailor','Sara Lifestyle','Shinepukur','Tangail Tanti','Twelve','Venus Jewellers','Yellow','Yellow Home','Loom & Lustre','Loom & Lustre Luxe','Loom & Lustre Pantry','Pran','Olympic','Ispahani','Kazi & Kazi'],
  'India' => ['Baggit','Bajaj','Biba','Boldfit','boAt','Bombay Dyeing','Borosil','Caprese','Colorbar','Dabur','Fabindia','Faces Canada','Fastrack','Fogg','Global Desi','Himalaya','John Jacobs','Kesh King','Lakmé','Lavie','Manish Malhotra','Manyavar','Noise','Raymond','Sabyasachi','Skybags','Spaces','Sugar','Titan','Vega','Vincent Chase','W for Woman','Wildcraft'],
  'USA' => ['Anastasia Beverly Hills','American Tourister','Bath & Body Works','Benefit','Burt\'s Bees','Calvin Klein','Carter\'s','Cerave','Clinique','Coach','Converse','Essie','Fenty Beauty','Forever 21','Fossil','Kate Spade','Lee','Levi\'s','Maybelline','Michael Kors','Milani','Morphe','Neutrogena','New Balance','Nike','Nike Kids','Nine West','NYX','OPI','Oakley','Ralph Lauren','Rare Beauty','Real Techniques','Reebok','Reformation','Remington','Revlon','Sally Hansen','Skechers','Steve Madden','Stuart Weitzman','Timex','Tiffany & Co.','Tom Ford','Tommy Hilfiger','Tory Burch','Tresemmé','U.S. Polo Assn.','Under Armour','Vans','Vaseline','Victoria\'s Secret','Wrangler','Yankee Candle','Head & Shoulders','Pantene','Olay','Corelle','Hush Puppies','Palmolive','Ponds'],
  'UK' => ['Accessorize','Axe','Dyson','Clarks','Dove','Marks & Spencer','Mothercare','Revolution','Rimmel','Self-Portrait','Simple','Sunsilk','The Body Shop','Jimmy Choo'],
@@ -121,16 +121,16 @@ const LL_BRAND_COUNTRY = [
  'Sweden' => ['H&M','H&M Home','H&M Kids','IKEA','Daniel Wellington'],
  'Denmark' => ['Jack & Jones','Only','Vero Moda','Pandora'],
  'Germany' => ['Adidas','Adidas Kids','Hugo Boss','Essence','Nivea','Puma','Puma Kids'],
- 'Switzerland' => ['Longines','Omega','Rado','Swarovski','Tissot'],
+ 'Switzerland' => ['Longines','Omega','Rado','Swarovski','Tissot','Lindt','Nescafé'],
  'Japan' => ['Asics','Biore','Casio','Casio Edifice','Casio G-Shock','Citizen','Mikimoto','Panasonic','Seiko','Uniqlo'],
  'South Korea' => ['Beauty of Joseon','Cosrx','Innisfree','Mediheal','Samsung','Some By Mi','The Face Shop'],
  'China' => ['Amazfit','Anker','Baseus','Huawei','Oraimo','Xiaomi'],
- 'UAE' => ['Ajmal','Al Haramain','Huda Beauty','Rasasi','Swiss Arabian'],
+ 'UAE' => ['Ajmal','Al Haramain','Huda Beauty','Rasasi','Swiss Arabian','Bateel'],
  'Canada' => ['Aldo','Cetaphil','MAC','The Ordinary'],
  'Netherlands' => ['Philips'],
  'Singapore' => ['Charles & Keith'],
  'Lebanon' => ['Zuhair Murad'],
- 'Belgium' => ['Samsonite'],
+ 'Belgium' => ['Samsonite','Godiva'],
 ];
 function brand_country(string $n): string {
     static $m = null; if ($m === null) { $m = []; foreach (LL_BRAND_COUNTRY as $c => $bs) foreach ($bs as $b) $m[brand_slug($b)] = trim($c); }
