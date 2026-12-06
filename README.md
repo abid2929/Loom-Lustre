@@ -98,6 +98,6 @@ Product photos are from [Unsplash](https://unsplash.com) (free to use). Replace 
 
 <div align="center">
 
-Designed and developed by **Abid Islam** and **[Boostnix Media](https://boostnixmedia.com)**
+Designed and developed by **Abid Islam**
 
 </div>
