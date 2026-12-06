@@ -6,8 +6,8 @@ android {
         applicationId 'com.loomlustre.shop'
         minSdk 23
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
     // Play Store upload key comes from GitHub secrets (LL_KEYSTORE + LL_KEY_PASS). Without them the build uses the debug key.
     def ks = System.getenv('LL_KEYSTORE_FILE')
