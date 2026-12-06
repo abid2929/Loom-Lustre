@@ -607,3 +607,15 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && do
 document.querySelectorAll('.chips a.on,.lxl-chips a.on').forEach(function (a) { var r = a.parentNode; if (r.scrollWidth > r.clientWidth) r.scrollLeft = a.offsetLeft - r.offsetLeft - (r.clientWidth - a.offsetWidth) / 2; });
 /* phone: Filters / Sort bar sticks right under the header */
 (function(){var h=document.querySelector('.hdr');if(!h||!document.querySelector('.lxl-sort'))return;var f=function(){document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};f();addEventListener('resize',f)})();
+
+/* v2.0.9: product cards with 2-3 photos change photo by themselves (only while on screen) */
+(function () {
+  var cards = document.querySelectorAll('.card-img[data-n]'); if (!cards.length || !('IntersectionObserver' in window)) return;
+  var seen = new Set(), k = 0;
+  function show(a, i) { var im = a.querySelectorAll('img'), d = a.querySelectorAll('.cdots i'); a._i = i; for (var j = 0; j < im.length; j++) { im[j].classList.toggle('cur', j === i); if (d[j]) d[j].classList.toggle('on', j === i); } }
+  cards.forEach(function (a) { a.classList.add('on'); a._d = (k++ % 6) * 450; show(a, 0); a.querySelectorAll('img').forEach(function (im) { im.loading = 'lazy'; }); });
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { seen.add(e.target); e.target.querySelectorAll('img[loading=lazy]').forEach(function (im) { im.loading = 'eager'; }); } else seen.delete(e.target); }); }, { rootMargin: '80px' });
+  cards.forEach(function (a) { io.observe(a); });
+  var t = 0; setInterval(function () { if (document.hidden) return; t += 300; seen.forEach(function (a) { if (a.matches(':hover')) return; a._w = (a._w || 0) + 300; if (a._w >= 3200 + a._d) { a._w = a._d = 0; var n = +a.getAttribute('data-n'); var im = a.querySelectorAll('img')[(a._i + 1) % n]; if (im && im.complete && im.naturalWidth) show(a, (a._i + 1) % n); } }); }, 300);
+  document.addEventListener('mouseover', function (e) { var a = e.target.closest && e.target.closest('.card-img[data-n]'); if (a && !a._hv) { a._hv = 1; var n = +a.getAttribute('data-n'); show(a, (a._i + 1) % n); a.addEventListener('mouseleave', function () { a._hv = 0; a._w = 0; }, { once: true }); } });
+})();

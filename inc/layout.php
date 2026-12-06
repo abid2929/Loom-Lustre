@@ -243,7 +243,7 @@ function page_foot(): void {
     </div>
     <div><h4>Shop</h4><?php foreach (nk_depts() as $k => $d): ?><a href="<?= url('all/' . $k) ?>"><?= e($d[0]) ?></a><?php endforeach; ?><a href="<?= url('luxe') ?>">Luxe</a><a href="<?= url(ll_lux() ? 'luxe-categories' : 'categories') ?>">All categories</a><a href="<?= url('sale') ?>">Sale</a><a href="<?= url('brands') ?>">All brands</a></div>
     <div><h4>Top categories</h4><?php $dn = array_map('strtolower', array_column(nk_depts(), 0)); foreach (array_slice(array_values(array_filter($cats, fn($c) => !in_array(strtolower($c['name']), $dn, true))), 0, 8) as $c): ?><a href="<?= url('c/' . $c['slug']) ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div>
-    <div><h4>Help</h4><a href="<?= url('track') ?>">Track order</a><a href="<?= url('about') ?>#delivery">Delivery &amp; payment</a><a href="<?= url('about') ?>#exchange">Exchange policy</a><a href="<?= url('sell') ?>">Sell with us</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a></div>
+    <div><h4>Help</h4><a href="<?= url('track') ?>">Track order</a><a href="<?= url('about') ?>#delivery">Delivery &amp; payment</a><a href="<?= url('about') ?>#exchange">Exchange policy</a><a href="<?= url('sell') ?>">Sell with us</a><a href="<?= url('about') ?>">About us</a><a href="<?= url('contact') ?>">Contact</a><a href="<?= url('privacy') ?>">Privacy policy</a></div>
     <div><h4>Contact</h4>
       <?php if (has_phone()): ?><a href="tel:<?= e(norm_phone(S('phone'))) ?>"><?= icon('phone', 17) ?><?= e(S('phone')) ?></a><?php endif; ?>
       <?php if (wa_on()): ?><a href="<?= e(wa_link()) ?>" target="_blank" rel="noopener"><?= icon('wa', 17) ?>WhatsApp us</a><?php endif; ?>
@@ -309,9 +309,11 @@ function product_card(array $p, bool $lazy = true): string {
     $url = url('p/' . $p['slug']);
     [$ravg, $rn] = review_stats()[(int)$p['id']] ?? [0, 0];
     $h = '<article class="card' . ($out ? ' sold' : '') . '" data-c="' . e((string)($p['cat_slug'] ?? '')) . '"><div class="card-m">';
-    $h .= '<a class="card-img" href="' . $url . '" aria-label="' . e($p['name']) . '">';
+    $nimg = min(3, count($imgs));
+    $h .= '<a class="card-img" href="' . $url . '" aria-label="' . e($p['name']) . '"' . ($nimg > 1 ? ' data-n="' . $nimg . '"' : '') . '>';
     $h .= img_tag($imgs[0] ?? '', $p['name'], '(max-width:860px) 48vw, 300px', $lazy);
-    if (isset($imgs[1])) $h .= img_tag($imgs[1], '', '(max-width:860px) 48vw, 300px', true, 'alt-img');
+    for ($ii = 1; $ii < $nimg; $ii++) $h .= img_tag($imgs[$ii], '', '(max-width:860px) 48vw, 300px', true, 'alt-img');   // v2.0.9: 2-3 photos slide by themselves
+    if ($nimg > 1) $h .= '<span class="cdots">' . str_repeat('<i></i>', $nimg) . '</span>';
     $h .= '</a>';
     $tags = '';
     if ($off > 0) $tags .= '<span class="badge off">-' . $off . '%</span>';

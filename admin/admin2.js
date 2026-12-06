@@ -46,7 +46,7 @@ async function ProductEdit(V, id) {
    <span class="hint" style="margin-top:-8px">Price is needed: customers order on the website.</span>
    <div class="box row r2" style="background:#fff"><div class="fld"><label>Available sizes</label><input name="sz" value="${esc(x.sz || "")}" placeholder="e.g. 30 ml, 50 ml, 100 ml"><span class="hint">Separate with commas. Customers choose one when ordering.</span></div>
     <div class="fld"><label>Shades / colours <i>(colour or shade)</i></label><div class="chips" id="clist"></div><div class="chips" style="margin-top:4px"><span class="hint">Quick add:</span>${Object.keys(QUICK_COLORS).map(c => `<button type="button" class="chip" onclick="addColor('${c}')"><i style="background:${QUICK_COLORS[c]}"></i>+ ${c}</button>`).join("")}</div><div class="filters" style="margin-top:6px"><input id="cnew" placeholder="Other colour" style="min-width:0;flex:1"><button type="button" class="btn s" onclick="addColor($('#cnew').value)">+ Add</button></div></div></div>
-   <div class="box"><div class="ph" style="margin:0 0 10px"><div><h2 style="font-size:15px">Product images & colour gallery</h2><p>First image is the main photo. Add as many as you like; tag a colour to show the right photo.</p></div><span class="tag o">Image 1 required · unlimited gallery</span></div><div id="glist" class="grid" style="gap:12px"></div><button type="button" class="add-more" style="margin-top:12px" onclick="addGal()">+ Add more image</button></div>
+   <div class="box"><div class="ph" style="margin:0 0 10px"><div><h2 style="font-size:15px">Product images & colour gallery</h2><p>First image is the main photo. Add as many as you like; tag a colour to show the right photo. With 2 or more photos the shop card slides between them by itself.</p></div><span class="tag o">Image 1 required · unlimited gallery</span></div>${fitHint("product")}<div id="glist" class="grid" style="gap:12px"></div><button type="button" class="add-more" style="margin-top:12px" onclick="addGal()">+ Add more image</button></div>
    <div class="aibox"><div><b>✦ AI product copywriter</b><small>Writes the short and full description from the title, brand and category in one click</small></div><button type="button" class="btn vi s" onclick="aiWrite(this)">✦ Write with AI</button></div>
    <div class="fld"><label>Short description</label><textarea name="sd" maxlength="600" style="min-height:70px" placeholder="Main benefits in one or two lines">${esc(x.sd || "")}</textarea></div>
    <div class="fld"><label>Full description & specification</label><textarea name="d" maxlength="6000" style="min-height:150px" placeholder="Ingredients, how to use, skin type, size…">${esc(x.d || "")}</textarea></div>
@@ -63,7 +63,7 @@ async function ProductEdit(V, id) {
   window.rmColor = i => { colors.splice(i, 1); drawColors() };
   window.addGal = () => { gal.push({ s: "", c: "" }); drawGal() };
   window.rmGal = i => { gal.splice(i, 1); drawGal() };
-  window.galFile = async (i, inp) => { const f0 = inp.files[0]; if (!f0) return; const p = await upFile(f0); if (p) { gal[i].s = p; gal[i].r = ""; drawGal() } };
+  window.galFile = async (i, inp) => { const f0 = inp.files[0]; if (!f0) return; inp.value = ""; const p = await upFit(f0, "product"); if (p) { gal[i].s = p; gal[i].r = ""; drawGal() } };
   window.galUrl = (i, v) => { v = v.trim(); if (v && !/^https:\/\//.test(v)) return toast("Use an https:// link"); gal[i].s = v; gal[i].r = ""; setTimeout(drawGal) };
   window.galColor = (i, c) => { gal[i].c = c; drawGal() };
   drawColors();
@@ -133,7 +133,7 @@ function editCat(k) {
   modal(`<div class="mh"><h3>${k ? "Edit category" : "Add new category"}</h3><button class="ic" onclick="closeModal()">✕</button></div><form class="mb form" id="cf">
    <div class="row r2"><div class="fld"><label>Category name *</label><input name="name" required value="${esc(c.name)}" oninput="if(!${!!k})this.form.k.value=this.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)"></div><div class="fld"><label>Slug (letters/numbers)</label><input name="k" required pattern="[a-z0-9\-]{2,30}" value="${esc(c.k)}" ${k ? "readonly" : ""}></div></div>
    <div class="row r3"><div class="fld"><label>Shows as</label><select name="group"><option value="main" selected>Menu, homepage and shop</option></select></div><div class="fld"><label>Order</label><input name="order" type="number" value="${c.order || 0}"></div><div class="fld"><label>Visible</label><div style="padding-top:6px">${sw("on", c.on !== 0)}</div></div></div>
-   <div class="fld"><label>Image</label><div class="row r2"><input type="file" accept="image/*" onchange="upFile(this.files[0]).then(p=>{if(p)this.form.img.value=p})"><input name="img" value="${esc(c.img || "")}" placeholder="or image link https://"></div></div>
+   <div class="fld"><label>Image</label>${fitHint("cat")}<div class="row r2"><input type="file" accept="image/*" onchange="upFit(this.files[0],'cat').then(p=>{if(p)this.form.img.value=p});this.value=''"><input name="img" value="${esc(c.img || "")}" placeholder="or image link https://"></div></div>
   </form><div class="mf"><button class="btn w" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveCat('${esc(k || "")}')">Save</button></div>`);
 }
 async function saveCat(k) {
@@ -178,12 +178,12 @@ async function delRev(i) { if (!confirm("Delete review?")) return; DB.reviews.sp
 /* ---------- hero banners ---------- */
 async function Banners(V) {
   title("Banners"); const B = await load("banners", true);
-  V.innerHTML = head("Banners", "Big banners for the homepage and for every page (Women, Men, each category, Sale, Luxe...). Pick the page in each banner. Best size: 2000 × 700 px. পেজে ব্যানার না দিলে প্রোডাক্টের ছবি দিয়ে নিজে থেকেই একটা ব্যানার দেখাবে।", `<button class="btn" onclick="editBan(-1)">${ic("plus")} Add banner</button>`) +
+  V.innerHTML = head("Banners", "Big banners for the homepage and for every page (Women, Men, each category, Sale, Luxe...). Pick the page in each banner. Homepage slider: 1600 × 500 px. Page banners: 1600 × 560 px. Any photo works, it is cut to fit and you can move it. পেজে ব্যানার না দিলে প্রোডাক্টের ছবি দিয়ে নিজে থেকেই একটা ব্যানার দেখাবে।", `<button class="btn" onclick="editBan(-1)">${ic("plus")} Add banner</button>`) +
     (B.length ? `<div class="ban">${B.map((b, i) => `<div class="card"><img src="${esc(imgSrc(b.img))}" alt="" onerror="this.style.opacity=.2"><div class="card-b"><b>${esc(b.title || "Banner " + (i + 1))}</b><p class="mu sm" style="margin:2px 0 10px">${esc((banPages().find(x => x[0] === (b.page || "")) || ["", b.page])[1])} · ${esc(b.link || "No link")} · ${b.on ? "Visible" : "Hidden"}</p><div class="acts"><button onclick="moveBan(${i},-1)" title="Earlier">↑</button><button onclick="moveBan(${i},1)" title="Later">↓</button><button onclick="editBan(${i})">${ic("edit")}</button><button class="dl" onclick="delBan(${i})">${ic("trash")}</button></div></div></div>`).join("")}</div>` : `<div class="card empty">No banners yet. Add your first banner here.</div>`);
 }
 function editBan(i) {
   const b = i > -1 ? DB.banners[i] : { img: "", title: "", link: "shop", on: 1, kicker: "", text: "", btn: "Shop now", dark: 0 };
-  modal(`<div class="mh"><h3>${i > -1 ? "Edit" : "Add"} banner</h3><button class="ic" onclick="closeModal()">✕</button></div><form class="mb form" id="bf"><div class="fld"><label>Banner image *</label><div class="row r2"><input type="file" accept="image/*" onchange="upFile(this.files[0]).then(p=>{if(p){this.form.img.value=p;$('#bpv').src=imgSrc(p)}})"><input name="img" value="${esc(b.img)}" placeholder="or image link https://" oninput="$('#bpv').src=imgSrc(this.value)"></div><img id="bpv" src="${esc(imgSrc(b.img))}" style="width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:12px;background:#f3eefa;margin-top:8px" alt=""></div><div class="row r2"><div class="fld"><label>Big title on the banner</label><input name="title" value="${esc(b.title)}"></div><div class="fld"><label>Link when clicked</label><input name="link" value="${esc(b.link)}" placeholder="shop, sale, c/lips or https://…"></div></div><div class="row r2"><div class="fld"><label>Small line above the title</label><input name="kicker" value="${esc(b.kicker || "")}" placeholder="e.g. NEW IN"></div><div class="fld"><label>Button text</label><input name="btn" value="${esc(b.btn || "")}" placeholder="e.g. Shop lips"></div></div><div class="fld"><label>Text under the title</label><input name="text" value="${esc(b.text || "")}"></div><div class="fld"><label>Show on which page · কোন পেজে দেখাবে</label><select name="page">${banPages().map(([v, t]) => `<option value="${esc(v)}" ${(b.page || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div><div class="row r2"><div class="fld"><label>Visible</label>${sw("on", b.on)}</div><div class="fld"><label>Dark photo (white text)</label>${sw("dark", b.dark)}</div></div></form><div class="mf"><button class="btn w" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveBan(${i})">Save</button></div>`);
+  modal(`<div class="mh"><h3>${i > -1 ? "Edit" : "Add"} banner</h3><button class="ic" onclick="closeModal()">✕</button></div><form class="mb form" id="bf"><div class="fld"><label>Banner image *</label><div id="bfh">${fitHint(b.page ? "page" : "hero")}</div><div class="row r2"><input type="file" accept="image/*" onchange="upFit(this.files[0],this.form.page.value?'page':'hero').then(p=>{if(p){this.form.img.value=p;$('#bpv').src=imgSrc(p)}});this.value=''"><input name="img" value="${esc(b.img)}" placeholder="or image link https://" oninput="$('#bpv').src=imgSrc(this.value)"></div><img id="bpv" src="${esc(imgSrc(b.img))}" onerror="this.style.opacity=0" onload="this.style.opacity=1" style="width:100%;aspect-ratio:${b.page ? '20/7' : '16/5'};object-fit:cover;border-radius:12px;background:#f3eefa;margin-top:8px" alt=""></div><div class="row r2"><div class="fld"><label>Big title on the banner</label><input name="title" value="${esc(b.title)}"></div><div class="fld"><label>Link when clicked</label><input name="link" value="${esc(b.link)}" placeholder="shop, sale, c/lips or https://…"></div></div><div class="row r2"><div class="fld"><label>Small line above the title</label><input name="kicker" value="${esc(b.kicker || "")}" placeholder="e.g. NEW IN"></div><div class="fld"><label>Button text</label><input name="btn" value="${esc(b.btn || "")}" placeholder="e.g. Shop lips"></div></div><div class="fld"><label>Text under the title</label><input name="text" value="${esc(b.text || "")}"></div><div class="fld"><label>Show on which page · কোন পেজে দেখাবে</label><select name="page" onchange="$('#bfh').innerHTML=fitHint(this.value?'page':'hero');$('#bpv').style.aspectRatio=this.value?'20/7':'16/5'">${banPages().map(([v, t]) => `<option value="${esc(v)}" ${(b.page || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div><div class="row r2"><div class="fld"><label>Visible</label>${sw("on", b.on)}</div><div class="fld"><label>Dark photo (white text)</label>${sw("dark", b.dark)}</div></div></form><div class="mf"><button class="btn w" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveBan(${i})">Save</button></div>`);
 }
 async function saveBan(i) { const F = new FormData($("#bf")); const b = { img: F.get("img").trim(), title: F.get("title").trim(), link: F.get("link").trim(), on: F.get("on") ? 1 : 0, kicker: (F.get("kicker") || "").trim(), text: (F.get("text") || "").trim(), btn: (F.get("btn") || "").trim(), dark: F.get("dark") ? 1 : 0, page: F.get("page") || "" }; if (!b.img) return toast("Add an image"); if (i > -1) DB.banners[i] = { ...DB.banners[i], ...b }; else DB.banners.push(b); if (await save("banners")) { closeModal(); route() } }
 async function delBan(i) { if (!confirm("Delete banner?")) return; DB.banners.splice(i, 1); if (await save("banners")) route() }
@@ -336,3 +336,53 @@ async function Sellers(V) {
 }
 
 function secMove(b, d) { const r = b.closest(".secblk"), o = d < 0 ? r.previousElementSibling : r.nextElementSibling; if (!o || !o.classList.contains("secblk")) return; d < 0 ? r.parentNode.insertBefore(r, o) : r.parentNode.insertBefore(o, r); r.scrollIntoView({ block: "nearest" }) }
+
+/* ---------- v2.0.9 photo fitter ----------
+   Every upload place says which size is best. After choosing a photo the owner sees it inside the exact frame
+   the shop uses, can drag / zoom it, and the browser cuts + resizes it before upload (so every photo fits). */
+const FIT = {
+  product: [4, 5, 1600, "Best size: 1600 × 2000 px (4:5, tall). Keep the product in the middle with a little space around it."],
+  cat: [4, 5, 1200, "Best size: 1200 × 1500 px (4:5, tall). Keep the subject in the middle."],
+  hero: [16, 5, 1600, "Homepage slider. Best size: 1600 × 500 px (wide). Words sit on the left, so keep the model or product in the middle or right. Phones show only the middle part."],
+  page: [20, 7, 1600, "Page banner. Best size: 1600 × 560 px (wide). Words sit on the left, so keep the subject in the middle or right."]
+};
+function fitHint(k) { return `<div class="fit-h">📐 ${esc(FIT[k][3])} <b>Any photo works:</b> it is cut to this shape automatically and you can move it before it is saved.<br>যেকোনো ছবি দিন, নিজে থেকে মাপমতো কেটে নেবে; সেভের আগে টেনে সরিয়ে ঠিক করতে পারবেন।</div>`; }
+function fitFile(file, k) {
+  const [rw, rh, maxW] = FIT[k];
+  return new Promise(res => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); toast("This file is not a photo"); res(null) };
+    im.onload = () => {
+      const o = document.createElement("div"); o.className = "fit-o";
+      o.innerHTML = `<div class="fit-b"><h3>Adjust the photo</h3><p class="mu sm">Drag the photo to move it. Use the slider to zoom. The frame shows exactly what the shop will show.</p><div class="fit-f" style="aspect-ratio:${rw}/${rh};width:min(100%,calc(58vh * ${rw} / ${rh}))"><img src="${url}" alt="" draggable="false"></div><label class="fit-z">Zoom <input type="range" min="1" max="3" step="0.01" value="1"></label><p class="mu sm fit-i"></p><div class="fit-a"><button type="button" class="btn w" data-x>Cancel</button><button type="button" class="btn" data-ok>✓ Use this photo</button></div></div>`;
+      document.body.appendChild(o);
+      const F = o.querySelector(".fit-f"), I = F.querySelector("img"), Z = o.querySelector("input");
+      const fw = F.clientWidth, fh = F.clientHeight, base = Math.max(fw / im.naturalWidth, fh / im.naturalHeight);
+      let z = 1, x = 0, y = 0;
+      const clamp = () => { const w = im.naturalWidth * base * z, h = im.naturalHeight * base * z; x = Math.min(0, Math.max(fw - w, x)); y = Math.min(0, Math.max(fh - h, y)); I.style.width = w + "px"; I.style.height = h + "px"; I.style.transform = `translate(${x}px,${y}px)` };
+      x = (fw - im.naturalWidth * base) / 2; y = (fh - im.naturalHeight * base) / 2; clamp();
+      const cw = Math.round(fw / base), small = cw < maxW * 0.6;
+      o.querySelector(".fit-i").textContent = `Your photo: ${im.naturalWidth} × ${im.naturalHeight} px.` + (small ? " It is a bit small, it may look soft on big screens." : "");
+      Z.oninput = () => { const cx = fw / 2 - x, cy = fh / 2 - y, nz = +Z.value; x = fw / 2 - cx * nz / z; y = fh / 2 - cy * nz / z; z = nz; clamp() };
+      let d = null;
+      F.onpointerdown = e => { d = [e.clientX - x, e.clientY - y]; F.setPointerCapture(e.pointerId) };
+      F.onpointermove = e => { if (!d) return; x = e.clientX - d[0]; y = e.clientY - d[1]; clamp() };
+      F.onpointerup = F.onpointercancel = () => { d = null };
+      const done = v => { o.remove(); URL.revokeObjectURL(url); res(v) };
+      o.querySelector("[data-x]").onclick = () => done(null);
+      o.querySelector("[data-ok]").onclick = () => {
+        const s = base * z, sx = -x / s, sy = -y / s, sw = fw / s, sh = fh / s;
+        const W = Math.min(maxW, Math.round(sw)), H = Math.round(W * rh / rw), c = document.createElement("canvas"); c.width = W; c.height = H;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = "high"; g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+        c.toBlob(b => done(b), "image/jpeg", 0.9);
+      };
+    };
+    im.src = url;
+  });
+}
+async function upFit(file, k) {
+  if (!file) return null;
+  if (/gif/i.test(file.type)) return upFile(file);
+  const b = await fitFile(file, k); if (!b) return null;
+  return upFile(new File([b], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
+}

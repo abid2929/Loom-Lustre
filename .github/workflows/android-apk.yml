@@ -1,4 +1,4 @@
-name: Android app (APK)
+name: Android app (APK + Play Store AAB)
 
 on:
   push:
@@ -21,24 +21,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Build APK
+      - name: Build APK + AAB (signed with the Play upload key when the secrets are set)
         working-directory: app/android
+        env:
+          LL_KEYSTORE: ${{ secrets.LL_KEYSTORE }}
+          LL_KEY_PASS: ${{ secrets.LL_KEY_PASS }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle --no-daemon assembleRelease
+          if [ -n "$LL_KEYSTORE" ] && [ -n "$LL_KEY_PASS" ]; then echo "$LL_KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"; export LL_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"; echo "Signing with the Play upload key"; else echo "::warning::LL_KEYSTORE / LL_KEY_PASS secrets missing: using the debug key (not for Play Store)"; fi
+          gradle --no-daemon assembleRelease bundleRelease
       - name: Name the APK
         run: |
           V=$(grep -oP "versionName '\K[^']+" app/android/app/build.gradle)
           mkdir -p out
           cp app/android/app/build/outputs/apk/release/app-release.apk "out/loom-lustre-app-v$V.apk"
+          cp app/android/app/build/outputs/bundle/release/app-release.aab "out/loom-lustre-app-v$V-playstore.aab"
           echo "V=$V" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: loom-lustre-apk
-          path: out/*.apk
+          path: out/*
       - name: Publish as a release (download link for the phone)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="app-v${V}-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" out/*.apk --title "Loom & Lustre app v${V} (build ${GITHUB_RUN_NUMBER})" --notes "Android app for loomlustreshop.com. Download the .apk on the phone and install it." --latest
+          gh release create "$TAG" out/* --title "Loom & Lustre app v${V} (build ${GITHUB_RUN_NUMBER})" --notes "Android app for loomlustreshop.com. .apk = install on a phone. .aab = upload to Google Play Console." --latest

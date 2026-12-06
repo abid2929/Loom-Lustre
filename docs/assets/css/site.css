@@ -2097,3 +2097,18 @@ body.lxm .bagd .btn:not(.ghost),body.lxm .nk-acc-p .btn,body.lxm .bagd-e .btn{ba
 body.lxm .bagd .btn:not(.ghost):hover{background:#ece6e2}
 .sticky-buy{background:#fffdfb}
 @media(max-width:860px){.cart-in:has(#coForm) #coSum{order:-1}}
+/* v2.0.9: laptop/PC scale. At 100% browser zoom the site looked too big on laptops (owner: looks right at 70-75%).
+   Scale the whole storefront on PC widths so ~1700px of layout fits, like a 75% browser zoom. Phones/tablets untouched. */
+@media (min-width:1024px) and (max-width:1365.98px){html{zoom:.75}}
+@media (min-width:1366px) and (max-width:1599.98px){html{zoom:.8}}
+@media (min-width:1600px) and (max-width:1919.98px){html{zoom:.88}}
+/* v2.0.9: cards with 2-3 photos slide between them by themselves (soft fade + slow zoom) */
+.card-img[data-n] img{transition:opacity .9s ease,transform 3.6s ease}
+.card-img[data-n].on .alt-img{opacity:0!important}
+.card-img[data-n].on img.cur{opacity:1!important;transform:scale(1.06)}
+.card-img[data-n].on img:not(.cur){transform:scale(1)}
+.cdots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s}
+.card-img.on .cdots{opacity:1}
+.cdots i{width:5px;height:5px;border-radius:5px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.3);transition:width .3s,background .3s}
+.cdots i.on{width:14px;background:#fff}
+@media (prefers-reduced-motion:reduce){.card-img[data-n].on img.cur{transform:none}}

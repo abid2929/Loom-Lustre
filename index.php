@@ -153,7 +153,7 @@ if ($route === 'sitemap.xml') {
     };
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
     echo $u('', '', '', '1.0');
-    foreach (['shop' => '0.9', 'categories' => '0.8', 'luxe' => '0.8', 'new' => '0.7', 'sale' => '0.7', 'about' => '0.4', 'sell' => '0.4', 'contact' => '0.4'] as $r => $pr) echo $u($r, '', '', $pr);
+    foreach (['shop' => '0.9', 'categories' => '0.8', 'luxe' => '0.8', 'new' => '0.7', 'sale' => '0.7', 'about' => '0.4', 'sell' => '0.4', 'contact' => '0.4', 'privacy' => '0.3'] as $r => $pr) echo $u($r, '', '', $pr);
     foreach (array_keys(nk_depts()) as $dk) echo $u('all/' . $dk, '', '', '0.9');
     foreach (db()->query('SELECT slug FROM categories WHERE active=1') as $c) echo $u('c/' . $c['slug'], '', '', '0.8');
     foreach (db()->query('SELECT slug FROM collections WHERE active=1') as $c) echo $u('collection/' . $c['slug'], '', '', '0.7');
@@ -541,17 +541,18 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
     }
     /* ---- Nykaa-style filters (applied on the list above; every choice is a link/checkbox in the URL) ---- */
     $base = $list; $G = fn($k) => array_values(array_filter(array_map('strval', (array)($_GET[$k] ?? [])), 'strlen'));
-    $fc = $G('fc'); $fb = $G('b'); $fs = $G('sz'); $fcol = $G('col'); $fat = ['mat' => $G('mat'), 'occ' => $G('occ'), 'pat' => $G('pat'), 'cur' => $G('cur')]; $pr = (string)($_GET['pr'] ?? ''); $fo = (int)($_GET['off'] ?? 0); $fn = (int)($_GET['nw'] ?? 0);
+    $fc = $G('fc'); $fb = $G('b'); $fct = $G('cty'); $fs = $G('sz'); $fcol = $G('col'); $fat = ['mat' => $G('mat'), 'occ' => $G('occ'), 'pat' => $G('pat'), 'cur' => $G('cur')]; $pr = (string)($_GET['pr'] ?? ''); $fo = (int)($_GET['off'] ?? 0); $fn = (int)($_GET['nw'] ?? 0);
     $prs = ['0-999' => 'Under ' . money(1000), '1000-2499' => money(1000) . ' to ' . money(2499), '2500-4999' => money(2500) . ' to ' . money(4999), '5000-14999' => money(5000) . ' to ' . money(14999), '15000-0' => money(15000) . ' and above'];
     if (!isset($prs[$pr])) $pr = '';
     $psz = fn($p) => list_csv((string)($p['sizes'] ?? '') ?: (preg_match('~^(XS|S|M|L|XL|XXL|Free|\d{2})~', (string)$p['size']) ? (string)$p['size'] : ''));
     $pcol = fn($p) => array_values(array_unique(array_filter(array_map('ll_color_of', list_csv((string)$p['shades']) ?: [$p['name']]))));
     $pof = fn($p) => $p['old_price'] > $p['price'] ? (int)round(100 - $p['price'] * 100 / $p['old_price']) : 0;
     $age = fn($p) => (time() - (strtotime((string)$p['created']) ?: time())) / 86400;
-    $pass = function ($p, $skip = '') use ($fc, $fb, $fs, $fcol, $fat, $pr, $fo, $fn, $psz, $pcol, $pof, $age) {
+    $pass = function ($p, $skip = '') use ($fc, $fb, $fct, $fs, $fcol, $fat, $pr, $fo, $fn, $psz, $pcol, $pof, $age) {
         foreach ($fat as $ak => $av) if ($skip !== $ak && $av && !array_intersect($av, ll_attrs($p)[$ak])) return false;
         if ($skip !== 'fc' && $fc && !in_array($p['cat_slug'], $fc, true)) return false;
         if ($skip !== 'b' && $fb && !in_array(brand_slug((string)$p['brand']), $fb, true)) return false;
+        if ($skip !== 'cty' && $fct && !in_array(brand_country((string)$p['brand']), $fct, true)) return false;
         if ($skip !== 'sz' && $fs && !array_intersect($fs, $psz($p))) return false;
         if ($skip !== 'col' && $fcol && !array_intersect($fcol, $pcol($p))) return false;
         if ($skip !== 'pr' && $pr) { [$lo, $hi] = array_map('intval', explode('-', $pr)); if ($p['price'] < $lo || ($hi && $p['price'] > $hi)) return false; }
@@ -562,19 +563,20 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
     $list = array_values(array_filter($base, $pass));
     $facet = function (string $k, callable $vals) use ($base, $pass) { $o = []; foreach ($base as $p) if ($pass($p, $k)) foreach ($vals($p) as $v) $o[$v] = ($o[$v] ?? 0) + 1; return $o; };
     $f_cat = $facet('fc', fn($p) => [$p['cat_slug']]); $f_b = $facet('b', fn($p) => $p['brand'] ? [brand_slug($p['brand'])] : []);
-    $f_sz = $facet('sz', $psz); $f_col = $facet('col', $pcol); arsort($f_b); arsort($f_col);
+    $f_ct = $facet('cty', fn($p) => ($x = brand_country((string)$p['brand'])) !== '' ? [$x] : []); arsort($f_ct); $f_sz = $facet('sz', $psz); $f_col = $facet('col', $pcol); arsort($f_b); arsort($f_col);
     $szo = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size']; uksort($f_sz, fn($a, $b) => (array_search($a, $szo) === false ? 99 + (int)$a : array_search($a, $szo)) <=> (array_search($b, $szo) === false ? 99 + (int)$b : array_search($b, $szo)));
     $f_pr = $facet('pr', function ($p) use ($prs) { foreach ($prs as $k => $_) { [$lo, $hi] = array_map('intval', explode('-', $k)); if ($p['price'] >= $lo && (!$hi || $p['price'] <= $hi)) return [$k]; } return []; });
     $f_off = $facet('off', fn($p) => array_filter([10, 20, 30, 40, 50], fn($m) => $pof($p) >= $m));
     $f_at = []; foreach (['mat', 'occ', 'pat', 'cur'] as $ak) { $f_at[$ak] = $facet($ak, fn($p) => ll_attrs($p)[$ak]); arsort($f_at[$ak]); }
     $f_nw = $facet('nw', fn($p) => array_filter([7, 30, 90], fn($d) => $age($p) <= $d));
     $catn = []; foreach (categories() as $c) $catn[$c['slug']] = $c['name']; $f_cat = array_filter(array_replace(array_fill_keys(array_keys($catn), 0), $f_cat));
-    $state = array_filter(['q' => $_GET['q'] ?? '', 'c' => $_GET['c'] ?? '', 'sort' => $sort, 'max' => $max ?: '', 'fc' => $fc, 'b' => $fb, 'sz' => $fs, 'col' => $fcol, 'mat' => $fat['mat'], 'occ' => $fat['occ'], 'pat' => $fat['pat'], 'cur' => $fat['cur'], 'pr' => $pr, 'off' => $fo ?: '', 'nw' => $fn ?: ''], fn($v) => $v !== '' && $v !== []);
+    $state = array_filter(['q' => $_GET['q'] ?? '', 'c' => $_GET['c'] ?? '', 'sort' => $sort, 'max' => $max ?: '', 'fc' => $fc, 'b' => $fb, 'cty' => $fct, 'sz' => $fs, 'col' => $fcol, 'mat' => $fat['mat'], 'occ' => $fat['occ'], 'pat' => $fat['pat'], 'cur' => $fat['cur'], 'pr' => $pr, 'off' => $fo ?: '', 'nw' => $fn ?: ''], fn($v) => $v !== '' && $v !== []);
     $lnk = function (array $ch) use ($state, $active) { $s = $state; foreach ($ch as $k => $v) { if ($v === null) unset($s[$k]); else $s[$k] = $v; } $s = array_filter($s, fn($v) => $v !== '' && $v !== []); return url($active) . ($s ? '?' . http_build_query($s) : ''); };
     $tog = function (string $k, string $v) use ($state, $lnk) { $a = (array)($state[$k] ?? []); $a = in_array($v, $a, true) ? array_values(array_diff($a, [$v])) : array_merge($a, [$v]); return $lnk([$k => $a ?: null]); };
     $chips = [];
     foreach ($fc as $v) $chips[] = [$catn[$v] ?? $v, $tog('fc', $v)];
     foreach ($fb as $v) $chips[] = [ll_brands()[$v]['name'] ?? $v, $tog('b', $v)];
+    foreach ($fct as $v) $chips[] = ['Made in ' . $v, $tog('cty', $v)];
     foreach ($fs as $v) $chips[] = ['Size ' . $v, $tog('sz', $v)];
     foreach ($fcol as $v) $chips[] = [ucfirst($v), $tog('col', $v)];
     foreach ($fat as $ak => $av) foreach ($av as $v) $chips[] = [$v, $tog($ak, $v)];
@@ -582,7 +584,7 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
     if ($fo) $chips[] = [$fo . '% and above', $lnk(['off' => null])];
     if ($fn) $chips[] = [['7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days'][$fn] ?? '', $lnk(['nw' => null])];
     if ($max) $chips[] = ['Under ' . money($max), $lnk(['max' => null])];
-    $reset = $lnk(['fc' => null, 'b' => null, 'sz' => null, 'col' => null, 'mat' => null, 'occ' => null, 'pat' => null, 'cur' => null, 'pr' => null, 'off' => null, 'nw' => null, 'max' => null]);
+    $reset = $lnk(['fc' => null, 'b' => null, 'cty' => null, 'sz' => null, 'col' => null, 'mat' => null, 'occ' => null, 'pat' => null, 'cur' => null, 'pr' => null, 'off' => null, 'nw' => null, 'max' => null]);
     $nsel = count($chips);
     $cb = fn(string $href, string $label, bool $on, int $n, string $extra = '') => '<a href="' . e($href) . '" class="' . ($on ? 'on' : '') . '" rel="nofollow">' . $extra . '<span>' . e($label) . '</span><small>' . number_format($n) . '</small></a>';
     $rd = fn(string $href, string $label, bool $on, int $n) => '<a href="' . e($href) . '" class="rd' . ($on ? ' on' : '') . '" rel="nofollow"><span>' . e($label) . '</span><small>' . number_format($n) . '</small></a>';
@@ -613,6 +615,7 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
       <?php
       if (count($f_cat) > 1 || $fc) echo $pop('fc', 'Category', $O($f_cat, fn($k) => $catn[$k] ?? $k), $fc);
       if (!ll_lux() || count($f_b) > 1) echo $pop('b', 'Brand', $O($f_b, fn($k) => ll_brands()[$k]['name'] ?? $k), $fb);
+      if (count($f_ct) > 1 || $fct) echo $pop('cty', 'Country', $O($f_ct, fn($k) => $k), $fct);
       echo $pop('sz', 'Size', $O($f_sz, fn($k) => $k), $fs, true, 'cols3');
       $po = []; foreach ($prs as $k => $l) if (!empty($f_pr[$k]) || $pr === $k) $po[] = [$k, $l, $f_pr[$k] ?? 0, '']; echo $pop('pr', 'Price', $po, $pr ? [$pr] : [], false);
       $po = []; foreach ([10, 20, 30, 40, 50] as $m) if (!empty($f_off[$m]) || $fo === $m) $po[] = [(string)$m, $m . '% and above', $f_off[$m] ?? 0, '']; echo $pop('off', 'Discount', $po, $fo ? [(string)$fo] : [], false);
@@ -974,6 +977,36 @@ case 'wishlist':
 <div class="wrap page">
   <h1 class="pg-t">My wishlist</h1>
   <div id="wishList"><p class="loading">Loading...</p></div>
+</div>
+    <?php
+    page_foot();
+    break;
+
+case 'privacy':
+    page_head('Privacy policy', '', '', '');
+    $ph = has_phone() ? S('phone') : ''; $em = S('email');
+    ?>
+<div class="wrap page narrow prose">
+  <h1 class="pg-t">Privacy policy</h1>
+  <p class="lead">This policy explains what <?= e(S('shop_name')) ?> collects when you use our website (<?= e(preg_replace('~^https?://~', '', site_origin())) ?>) or our Android app, and how we use it. The app shows the same website, so this one policy covers both.</p>
+  <h2>What we collect</h2>
+  <ul><li><b>When you order:</b> your name, mobile number, delivery address, an optional note, the products you buy and the payment method. For bKash, Nagad, Rocket or Upay you may also type the transaction ID.</li>
+  <li><b>When you log in:</b> your mobile number (we send a one-time code by SMS). You may add your name, email and saved addresses.</li>
+  <li><b>On your device:</b> your bag, wishlist, recently viewed items and currency choice are kept in your own browser or app storage so they stay when you come back.</li>
+  <li><b>Basic visit data:</b> pages visited and the device type, to keep the shop fast and safe. If turned on, Facebook Pixel and Google Analytics count visits and purchases for our ads.</li></ul>
+  <h2>What we never collect</h2>
+  <p>We never ask for or store your card number, card PIN, CVC or mobile banking PIN. Card and online payments happen on the secure page of the payment company (SSLCommerz or the wallet), not on our website.</p>
+  <h2>How we use it</h2>
+  <p>Only to confirm and deliver your order, call or SMS you about it, give your parcel to the courier, help you when you ask, and improve the shop. We do not sell or rent your information to anyone. We share only what is needed with the courier (name, phone, address, amount to collect) and the payment company.</p>
+  <h2>How long we keep it</h2>
+  <p>Order records are kept for accounts and returns. You can ask us to delete your account and personal data at any time, and we will do it within 7 days, except what the law asks us to keep.</p>
+  <h2>Your choices</h2>
+  <p>You can clear the bag and wishlist from your browser or app settings, log out at any time, and ask for a copy, a correction or deletion of your data.</p>
+  <h2>Children</h2>
+  <p>The shop is for adults. Children should shop with a parent or guardian.</p>
+  <h2>Contact us</h2>
+  <p>For any privacy question or a delete request<?= $ph !== '' ? ', call <a href="tel:' . e(norm_phone($ph)) . '">' . e($ph) . '</a>' : '' ?><?= $em !== '' ? ($ph !== '' ? ' or email' : ', email') . ' <a href="mailto:' . e($em) . '">' . e($em) . '</a>' : '' ?><?= $ph === '' && $em === '' ? ', use our <a href="' . url('contact') . '">contact page</a>' : '' ?>.</p>
+  <p class="mu">Last updated: 6 December 2026.</p>
 </div>
     <?php
     page_foot();
