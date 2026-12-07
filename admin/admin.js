@@ -157,8 +157,8 @@ async function start() {
 async function route() {
   document.body.classList.remove("nav-open"); $("#bellPop").hidden = true;
   const [p, a, b] = (location.hash.slice(1) || "dashboard").split("/");
-  drawNav(); window.scrollTo(0, 0);
-  const V = $("#view"); V.innerHTML = '<div class="empty">Loading…</div>';
+  drawNav(); window.scrollTo(0, 0); if (typeof stPaint === "function") stPaint();
+  const V = document.createElement("div"); V.className = "vw"; $("#view").replaceChildren(V); V.innerHTML = '<div class="empty">Loading…</div>';
   const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, coupons: Coupons, sellers: Sellers, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
   const fn = map[p] || Dash; try { await fn(V, a, b) } catch (e) { console.error(e); V.innerHTML = `<div class="card card-b">Something went wrong: ${esc(e.message)}</div>` }
 }
