@@ -2112,3 +2112,54 @@ body.lxm .bagd .btn:not(.ghost):hover{background:#ece6e2}
 .cdots i{width:5px;height:5px;border-radius:5px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.3);transition:width .3s,background .3s}
 .cdots i.on{width:14px;background:#fff}
 @media (prefers-reduced-motion:reduce){.card-img[data-n].on img.cur{transform:none}}
+
+/* v2.0.12 product photo switch: fade + slide, arrows, dots */
+.g-main .g-fade{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transform:translateX(var(--gx,24px)) scale(1.02);transition:opacity .4s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
+.g-main .g-fade.in{opacity:1;transform:none}
+.g-main .badge{z-index:3}
+.g-nav{position:absolute;inset:50% 10px auto;transform:translateY(-50%);display:flex;justify-content:space-between;pointer-events:none;z-index:3}
+.g-nav button{pointer-events:auto;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111;font-size:26px;line-height:1;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer;opacity:0;transition:opacity .25s,transform .2s}
+.g-main:hover .g-nav button{opacity:1}.g-nav button:hover{transform:scale(1.08)}
+.g-dots{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:3;pointer-events:none}
+.g-dots i{width:7px;height:7px;border-radius:9px;background:rgba(255,255,255,.65);box-shadow:0 0 0 1px rgba(0,0,0,.12);transition:width .3s,background .3s}
+.g-dots i.on{width:20px;background:#fff}
+.g-thumbs button{transition:opacity .2s,box-shadow .2s}.g-thumbs button:not(.on){opacity:.7}.g-thumbs button:hover{opacity:1}
+@media(hover:none){.g-nav button{opacity:1;width:36px;height:36px;font-size:22px}}
+@media(min-width:861px){.g-dots{display:none}}
+@media(prefers-reduced-motion:reduce){.g-main .g-fade{transition:none;transform:none}}
+
+/* v2.0.12 page banners: richer card (glow shapes, offer pill, floating photo fan); phone gets its own layout */
+.pbn-auto{isolation:isolate}
+.pbn-auto .pbn-o{position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
+.pbn-auto .o1{width:340px;height:340px;right:-90px;top:-150px;background:radial-gradient(circle,rgba(255,255,255,.75),rgba(255,255,255,0) 68%)}
+.pbn-auto .o2{width:220px;height:220px;left:30%;bottom:-130px;background:radial-gradient(circle,rgba(158,27,52,.20),rgba(158,27,52,0) 70%)}
+.pbn-auto .pbn-t,.pbn-auto .pbn-p{position:relative;z-index:1}
+.pbn-auto .pbn-t em.pbn-off{align-self:flex-start;background:var(--brand);color:#fff;border-radius:999px;padding:6px 14px 6px 12px;font-size:clamp(12px,1.1vw,15px);letter-spacing:.06em;box-shadow:0 8px 20px -10px rgba(158,27,52,.8);margin:4px 0 2px}
+.pbn-auto .pbn-t em.pbn-off strong{font-size:1.25em;font-weight:700}
+.pbn-auto .pbn-t b{background:linear-gradient(90deg,var(--ink) 0%,#5a1424 120%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pbn-p a{animation:pbnIn .8s cubic-bezier(.2,.7,.2,1) both}
+.pbn-p a:nth-child(2){animation-delay:.08s}.pbn-p a:nth-child(3){animation-delay:.16s}
+@keyframes pbnIn{from{opacity:0;translate:0 26px}to{opacity:1;translate:0 0}}
+body.lxm .pbn-auto .pbn-t b{background:none;color:#fff}
+body.lxm .pbn-auto .pbn-t em.pbn-off{background:#fff;color:#111;box-shadow:none}
+body.lxm .pbn-auto .o1{background:radial-gradient(circle,rgba(255,255,255,.10),rgba(255,255,255,0) 68%)}body.lxm .pbn-auto .o2{display:none}
+@media (max-width:860px){
+ .pbn-auto{grid-template-columns:1.05fr 1fr;min-height:200px;border-radius:18px;padding:0 0 0 20px;box-shadow:0 14px 30px -22px rgba(120,20,45,.55)}
+ .pbn-auto .pbn-t{padding:22px 0;gap:5px}
+ .pbn-auto .pbn-t small{font-size:10px;letter-spacing:.22em}
+ .pbn-auto .pbn-t b{font-size:32px}
+ .pbn-auto .pbn-t em.pbn-off{font-size:11.5px;padding:5px 11px}
+ .pbn-auto .pbn-t span{font-size:11px}
+ .pbn-auto .o1{width:220px;height:220px;right:-70px;top:-90px}.pbn-auto .o2{left:20%;bottom:-120px}
+ .pbn-p{min-height:200px}
+ .pbn-p a{width:52%;bottom:auto;top:50%;border-width:3px;border-radius:12px;box-shadow:0 14px 26px -14px rgba(60,10,25,.6)}
+ .pbn-p a:nth-child(3){display:block;left:44%;width:50%;transform:translateY(-58%) rotate(8deg);z-index:1}
+ .pbn-p a:nth-child(2){left:20%;width:56%;transform:translateY(-50%);z-index:3}
+ .pbn-p a:nth-child(1){left:-2%;width:48%;transform:translateY(-44%) rotate(-8deg);z-index:2}
+ .pbn-p a:hover{transform:translateY(-50%)!important}
+}
+@media (prefers-reduced-motion:reduce){.pbn-p a{animation:none}}
+
+/* PC: empty sides beside a photo get a soft blurred copy of the same photo instead of a flat block */
+@media(min-width:861px){.g-main::before{content:"";position:absolute;inset:-40px;background:var(--gbg) center/cover no-repeat;filter:blur(30px) saturate(1.05);opacity:.5;z-index:0}
+.g-main #gMain{position:relative;z-index:1;background:transparent!important}.g-main .g-fade{background-color:transparent!important}}

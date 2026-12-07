@@ -303,7 +303,7 @@ function nk_page_banner(string $active, string $title, string $sub, array $list)
     $pool = array_values(array_filter(array_slice($cand, count($cand) >= 15 ? 12 : (count($cand) >= 7 ? 4 : 0)), fn($p) => !in_array(p_image($p), $skip, true)));
     $pick = array_slice(count($pool) >= 3 ? $pool : $cand, 0, 3);
     $off = 0; foreach ($list as $p) if ($p['old_price'] > $p['price']) $off = max($off, (int)round(100 - $p['price'] * 100 / $p['old_price']));
-    $h = '<div class="pbn pbn-auto"><div class="pbn-t"><small>' . e(S('shop_name')) . '</small><b>' . e($title) . '</b>' . ($off >= 5 ? '<em>Up to ' . $off . '% off</em>' : ($sub !== '' ? '<em>' . e($sub) . '</em>' : '')) . '<span>' . number_format(count($list)) . ' styles · ' . count(array_unique(array_filter(array_column($list, 'brand')))) . ' brands</span></div><div class="pbn-p">';
+    $h = '<div class="pbn pbn-auto"><i class="pbn-o o1"></i><i class="pbn-o o2"></i><div class="pbn-t"><small>' . e(S('shop_name')) . '</small><b>' . e($title) . '</b>' . ($off >= 5 ? '<em class="pbn-off">Up to <strong>' . $off . '%</strong> off</em>' : ($sub !== '' ? '<em>' . e($sub) . '</em>' : '')) . '<span>' . number_format(count($list)) . ' styles · ' . count(array_unique(array_filter(array_column($list, 'brand')))) . ' brands</span></div><div class="pbn-p">';
     foreach ($pick as $i => $p) $h .= '<a href="' . url('p/' . $p['slug']) . '">' . nk_img(p_image($p), '', 400, 500, $i === 0) . '</a>';
     return $h . '</div></div>';
 }
