@@ -90,9 +90,9 @@ function page_head(string $title, string $desc = '', string $image = '', string 
     ['@type' => 'Organization', '@id' => abs_url() . '#org', 'name' => $name, 'url' => abs_url(), 'logo' => site_origin() . url('assets/img/icon-512.png'), 'sameAs' => array_values(array_filter([S('facebook'), S('instagram')])), 'contactPoint' => array_filter(['@type' => 'ContactPoint', 'telephone' => has_phone() ? S('phone') : '', 'contactType' => 'customer service', 'areaServed' => 'BD'])],
     ['@type' => 'WebSite', '@id' => abs_url() . '#web', 'name' => $name, 'url' => abs_url(), 'publisher' => ['@id' => abs_url() . '#org'], 'potentialAction' => ['@type' => 'SearchAction', 'target' => abs_url('search') . '?q={q}', 'query-input' => 'required name=q']],
 ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
-<?php endif; ?><link rel="icon" href="<?= url('assets/img/favicon-32.png') ?>" sizes="32x32">
-<link rel="icon" href="<?= url('assets/img/icon-192.png') ?>" sizes="192x192">
-<link rel="apple-touch-icon" href="<?= url('assets/img/apple-touch-icon.png') ?>">
+<?php endif; ?><link rel="icon" href="<?= url('assets/img/favicon-32.png') ?>?v=3" sizes="32x32"><link rel="icon" href="<?= url('assets/img/favicon-48.png') ?>?v=3" sizes="48x48">
+<link rel="icon" href="<?= url('assets/img/icon-192.png') ?>?v=3" sizes="192x192">
+<link rel="apple-touch-icon" href="<?= url('assets/img/apple-touch-icon.png') ?>?v=3">
 <link rel="manifest" href="<?= url('assets/site.webmanifest') ?>">
 <?php if (!empty($GLOBALS['ll_preload'])): [$pa, $pb] = $GLOBALS['ll_preload']; ?><link rel="preload" as="image" href="<?= e($pa) ?>"<?php if ($pb !== $pa): ?> imagesrcset="<?= e($pa) ?> 900w, <?= e($pb) ?> 2000w" imagesizes="(max-width:860px) 75vw, 100vw"<?php endif; ?> fetchpriority="high">
 <?php endif; ?><link rel="preload" href="<?= url('assets/fonts/jost-n.woff2') ?>" as="font" type="font/woff2" crossorigin>
