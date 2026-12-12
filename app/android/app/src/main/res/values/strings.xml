@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OFH Admin</string>
-    <string name="home_url">https://obicholfashion.com/admin/</string>
+    <string name="app_name">Obichol</string>
+    <string name="home_url">https://obicholfashion.com/</string>
 </resources>

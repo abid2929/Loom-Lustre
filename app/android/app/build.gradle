@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'com.obicholfashion.admin'
+    namespace 'com.obicholfashion.shop'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.obicholfashion.admin'
+        applicationId 'com.obicholfashion.shop'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '2.0'
+        versionCode 2
+        versionName '1.1'
     }
     buildTypes {
         release { minifyEnabled false; signingConfig signingConfigs.debug }

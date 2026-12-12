@@ -1,8 +1,8 @@
-name: OFH Admin app (APK)
+name: Obichol shop app (APK)
 
 on:
   push:
-    branches: [ofh-admin-app]
+    branches: [ofh-shop-app]
   workflow_dispatch:
 
 jobs:
@@ -27,14 +27,14 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p out
-          cp app/android/app/build/outputs/apk/release/app-release.apk out/OFH-Admin-v2.0.apk
+          cp app/android/app/build/outputs/apk/release/app-release.apk out/Obichol-v1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ofh-admin-apk
+          name: ofh-shop-apk
           path: out/*.apk
       - name: Publish APK as a release download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ofh-admin-v2.0
-          name: OFH Admin app v2.0
-          files: out/OFH-Admin-v2.0.apk
+          tag_name: obichol-shop-v1.1
+          name: Obichol shop app v1.1
+          files: out/Obichol-v1.1.apk

@@ -1,4 +1,4 @@
-package com.obicholfashion.admin;
+package com.obicholfashion.shop;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -26,7 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 
 /**
- * OFH Admin: opens the Obichol Fashion House admin panel (same login, same orders and products)
+ * Obichol: the Obichol Fashion House wholesale shop app
  * in a fast full-screen view. Photo upload, file downloads, phone, WhatsApp and courier
  * links work. Design & development: Abid Islam, Boostnix Media.
  */
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " OFHAdminApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " ObicholShopApp/1.0");
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);                  // the site-lock password is remembered like in the browser
         cm.setAcceptThirdPartyCookies(web, false);

@@ -1,2 +1,2 @@
-# OFH Admin app
-Android WebView app for the Obichol Fashion House admin panel (obicholfashion.com/admin/). Built by GitHub Actions.
+# Obichol shop app
+Android app for customers of Obichol Fashion House (obicholfashion.com). Built by GitHub Actions.
