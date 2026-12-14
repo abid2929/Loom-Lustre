@@ -2,7 +2,7 @@
 /* v1.9.2: adds the big catalogue (inc/catalog.csv, ~1,400 products in every section, photos from Pexels)
    once. Runs only one time (setting v20_cat); products with the same SKU are never added twice. */
 function ll_seed_catalog(PDO $pdo, string $file = 'catalog.csv'): int {
-    $f = __DIR__ . '/' . $file; if (!is_file($f) || !($fp = fopen($f, 'r'))) return 0;
+    $f = $file[0] === '/' ? $file : __DIR__ . '/' . $file; if (!is_file($f) || !($fp = fopen($f, 'r'))) return 0;
     $cats = []; foreach ($pdo->query('SELECT id, slug FROM categories') as $c) $cats[$c['slug']] = (int)$c['id'];
     $slugs = []; foreach ($pdo->query('SELECT slug FROM products') as $r) $slugs[$r['slug']] = 1;
     $have = []; foreach ($pdo->query("SELECT ext_id FROM products WHERE ext_id<>''") as $r) $have[$r['ext_id']] = 1;
@@ -44,16 +44,17 @@ function ll_seed_beauty2(PDO $pdo): int {
     if (!$have->fetchColumn()) { $sort = (int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM categories')->fetchColumn(); $pdo->prepare('INSERT INTO categories(name,slug,tagline,image,sort) VALUES(?,?,?,?,?)')->execute(['Health & Wellness', 'wellness', 'Supplements, omega 3 and daily care', 'assets/img/p/bp/bp115.webp', $sort + 1]); }
     // skip names the owner already typed in by hand
     $names = []; foreach ($pdo->query('SELECT LOWER(brand || " " || name) n, LOWER(name) m FROM products') as $r) { $names[preg_replace('~[^a-z0-9]+~', '', $r['n'])] = 1; $names[preg_replace('~[^a-z0-9]+~', '', $r['m'])] = 1; }
-    $src = __DIR__ . '/beauty2.csv'; $tmp = __DIR__ . '/beauty2-run.csv';
+    $src = __DIR__ . '/beauty2.csv'; $tmp = (is_writable(__DIR__) ? __DIR__ : sys_get_temp_dir()) . '/beauty2-run.csv';
     if (!is_file($src) || !($in = fopen($src, 'r'))) return 0;
-    $out = fopen($tmp, 'w'); $head = fgetcsv($in, 0, ',', '"', ''); fputcsv($out, $head, ',', '"', '');
+    if (!($out = @fopen($tmp, 'w'))) { fclose($in); return ll_seed_catalog($pdo, 'beauty2.csv'); }
+    $head = fgetcsv($in, 0, ',', '"', ''); fputcsv($out, $head, ',', '"', '');
     while (($row = fgetcsv($in, 0, ',', '"', '')) !== false) { if (count($row) !== count($head)) continue; $r = array_combine($head, $row);
         $k1 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['brand'] . ' ' . $r['name'] . ' ' . $r['sizes'])); $k2 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['brand'] . ' ' . $r['name']));
         $k3 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['name'] . ' ' . $r['sizes']));
         if (isset($names[$k1]) || isset($names[$k2]) || isset($names[$k3])) continue;
         fputcsv($out, $row, ',', '"', ''); }
     fclose($in); fclose($out);
-    $n = ll_seed_catalog($pdo, 'beauty2-run.csv'); @unlink($tmp);
+    $n = ll_seed_catalog($pdo, $tmp); @unlink($tmp);
     $pdo->exec("UPDATE products SET is_new=1 WHERE ext_id LIKE 'LLBP%'");
     return $n;
 }
