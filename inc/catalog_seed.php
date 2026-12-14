@@ -36,3 +36,24 @@ function ll_seed_food(PDO $pdo): int {
     foreach ($cats as [, $s]) { $im = $pdo->prepare("SELECT p.images FROM products p JOIN categories c ON c.id=p.category_id WHERE c.slug=? ORDER BY p.id LIMIT 1"); $im->execute([$s]); $a = json_decode((string)$im->fetchColumn(), true); if ($a) $pdo->prepare("UPDATE categories SET image=? WHERE slug=? AND image=''")->execute([$a[0], $s]); }
     return $n;
 }
+
+/* v2.0.18: owner's beauty product list, items 38 onward (1 to 37 he added himself in admin).
+   Adds a "Health & Wellness" beauty category once; skips any product whose name the shop already has. */
+function ll_seed_beauty2(PDO $pdo): int {
+    $have = $pdo->prepare('SELECT 1 FROM categories WHERE slug=?'); $have->execute(['wellness']);
+    if (!$have->fetchColumn()) { $sort = (int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM categories')->fetchColumn(); $pdo->prepare('INSERT INTO categories(name,slug,tagline,image,sort) VALUES(?,?,?,?,?)')->execute(['Health & Wellness', 'wellness', 'Supplements, omega 3 and daily care', 'assets/img/p/bp/bp115.webp', $sort + 1]); }
+    // skip names the owner already typed in by hand
+    $names = []; foreach ($pdo->query('SELECT LOWER(brand || " " || name) n, LOWER(name) m FROM products') as $r) { $names[preg_replace('~[^a-z0-9]+~', '', $r['n'])] = 1; $names[preg_replace('~[^a-z0-9]+~', '', $r['m'])] = 1; }
+    $src = __DIR__ . '/beauty2.csv'; $tmp = __DIR__ . '/beauty2-run.csv';
+    if (!is_file($src) || !($in = fopen($src, 'r'))) return 0;
+    $out = fopen($tmp, 'w'); $head = fgetcsv($in, 0, ',', '"', ''); fputcsv($out, $head, ',', '"', '');
+    while (($row = fgetcsv($in, 0, ',', '"', '')) !== false) { if (count($row) !== count($head)) continue; $r = array_combine($head, $row);
+        $k1 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['brand'] . ' ' . $r['name'] . ' ' . $r['sizes'])); $k2 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['brand'] . ' ' . $r['name']));
+        $k3 = preg_replace('~[^a-z0-9]+~', '', strtolower($r['name'] . ' ' . $r['sizes']));
+        if (isset($names[$k1]) || isset($names[$k2]) || isset($names[$k3])) continue;
+        fputcsv($out, $row, ',', '"', ''); }
+    fclose($in); fclose($out);
+    $n = ll_seed_catalog($pdo, 'beauty2-run.csv'); @unlink($tmp);
+    $pdo->exec("UPDATE products SET is_new=1 WHERE ext_id LIKE 'LLBP%'");
+    return $n;
+}

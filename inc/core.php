@@ -128,6 +128,11 @@ function db(): PDO {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v21_food','1')");
         require_once __DIR__ . '/catalog_seed.php'; ll_seed_food($pdo);
     }
+    // v2.0.18: owner's beauty list items 38+ (added once)
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v22_beauty'")->fetchColumn() && !defined('LL_DEMO') && (int)$pdo->query("SELECT COUNT(*) FROM categories WHERE slug='skincare'")->fetchColumn() > 0) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v22_beauty','1')");
+        require_once __DIR__ . '/catalog_seed.php'; ll_seed_beauty2($pdo);
+    }
     // v1.9.1: old beauty-only shop texts become fashion + beauty (only when the owner has not changed them)
     if (!$pdo->query("SELECT 1 FROM settings WHERE k='v19_text'")->fetchColumn()) {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v19_text','1')");

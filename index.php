@@ -527,7 +527,9 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
     elseif ($page === 'search') {
         $qq = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
         $title = $qq === '' ? 'Search' : 'Results for "' . $qq . '"'; $sub = ''; $active = '';
-        if ($qq !== '') { $where = 'p.name LIKE ? OR p.short LIKE ? OR p.tags LIKE ? OR c.name LIKE ? OR p.shades LIKE ?'; $l = '%' . $qq . '%'; $args = [$l, $l, $l, $l, $l]; }
+        if ($qq !== '') { $ws = array_slice(array_values(array_filter(preg_split('~\s+~u', $qq), 'strlen')), 0, 6); $w1 = []; $args = [];   // every word must match (brand, name, category...)
+            foreach ($ws as $w) { $w1[] = '(p.name LIKE ? OR p.brand LIKE ? OR p.short LIKE ? OR p.tags LIKE ? OR c.name LIKE ? OR p.shades LIKE ?)'; $l = '%' . $w . '%'; array_push($args, $l, $l, $l, $l, $l, $l); }
+            $where = implode(' AND ', $w1); }
         $scat = preg_replace('~[^a-z0-9-]~', '', (string)($_GET['c'] ?? ''));
         if ($qq !== '' && $scat !== '') { $where = "($where) AND c.slug=?"; $args[] = $scat; }
         elseif ($qq === '' && !defined('LL_DEMO')) $where = '0';
@@ -698,7 +700,7 @@ case 'p':
       </div>
       <?php endif; ?>
       <?php if ($sizes): ?>
-      <?php $pFood = in_array((string)$p['cat_slug'], LL_DEPTS['food'][2], true); ?><div class="opt"><span><?= $pFood ? 'Pack' : 'Select Size' ?>: <b id="sizeName"><?= e($sizes[0]) ?></b><?php if (!$pFood): ?><button type="button" class="sz-guide" onclick="document.getElementById('szg').hidden=false">Size Guide</button><?php endif; ?></span>
+      <?php $pFood = in_array((string)$p['cat_slug'], LL_DEPTS['food'][2], true); $pBty = in_array((string)$p['cat_slug'], LL_DEPTS['beauty'][2], true); ?><div class="opt"><span><?= $pFood ? 'Pack' : ($pBty ? 'Size' : 'Select Size') ?>: <b id="sizeName"><?= e($sizes[0]) ?></b><?php if (!$pFood && !$pBty): ?><button type="button" class="sz-guide" onclick="document.getElementById('szg').hidden=false">Size Guide</button><?php endif; ?></span>
         <div class="shades sizes"><?php foreach ($sizes as $i => $s): ?><button type="button" class="<?= $i === 0 ? 'on' : '' ?>" data-size="<?= e($s) ?>"><?= e($s) ?></button><?php endforeach; ?></div>
       </div>
       <?php endif; ?>
