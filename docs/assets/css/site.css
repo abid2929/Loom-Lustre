@@ -2163,3 +2163,28 @@ body.lxm .pbn-auto .o1{background:radial-gradient(circle,rgba(255,255,255,.10),r
 /* PC: empty sides beside a photo get a soft blurred copy of the same photo instead of a flat block */
 @media(min-width:861px){.g-main::before{content:"";position:absolute;inset:-40px;background:var(--gbg) center/cover no-repeat;filter:blur(30px) saturate(1.05);opacity:.5;z-index:0}
 .g-main #gMain{position:relative;z-index:1;background:transparent!important}.g-main .g-fade{background-color:transparent!important}}
+/* v2.0.17 courier tracking card */
+.ctrk{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fafafa}
+.ctrk-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center;font-size:13px;color:var(--ink2)}
+.ctrk-by{font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+.ctrk-code b{color:var(--ink);letter-spacing:.3px}
+.ctrk-now{margin:12px 0 4px;display:flex;flex-direction:column;gap:3px}
+.ctrk-now b{font-size:15.5px;color:var(--ink)}
+.ctrk-now small{color:var(--ink2);font-size:12.5px;text-transform:capitalize}
+.ctrk-steps{list-style:none;padding:0;margin:14px 0 6px;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.ctrk-steps li{position:relative;text-align:center;font-size:11.5px;color:var(--ink2);padding-top:26px;line-height:1.25}
+.ctrk-steps li i{position:absolute;top:4px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff;border:2px solid var(--line);z-index:1}
+.ctrk-steps li::before{content:"";position:absolute;top:10px;left:-50%;width:100%;height:2px;background:var(--line)}
+.ctrk-steps li:first-child::before{display:none}
+.ctrk-steps li.done i{background:#1f8a4c;border-color:#1f8a4c}
+.ctrk-steps li.done::before,.ctrk-steps li.now::before{background:#1f8a4c}
+.ctrk-steps li.now i{background:#fff;border-color:#1f8a4c;box-shadow:0 0 0 4px rgba(31,138,76,.18)}
+.ctrk-steps li.now,.ctrk-steps li.done{color:var(--ink)}
+.ctrk-steps li.now span{font-weight:600}
+.ctrk-back .ctrk-now b,.ctrk-hold .ctrk-now b{color:#b3261e}
+.ctrk-done{background:#f2faf5;border-color:#cfe9d9}
+.ctrk-go{margin-top:12px;width:100%;justify-content:center}
+.ctrk-t{display:block;margin-top:8px;text-align:center;color:var(--ink2);font-size:11.5px}
+@media(max-width:560px){.ctrk{padding:14px 12px}.ctrk-steps li{font-size:10.5px}}
+.lx .ctrk,html.lx .ctrk{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}
+.lx .ctrk-by{background:transparent;border-color:rgba(255,255,255,.2)}

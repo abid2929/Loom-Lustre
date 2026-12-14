@@ -241,37 +241,39 @@ if ($a === 'order_del') {
   $pdo->prepare('DELETE FROM orders WHERE code=?')->execute([$no]); audit("deleted order $no"); out(['ok' => 1]);
 }
 
-/* Steadfast courier */
-function sf(string $path, ?array $post = null): array {
-  $base = rtrim(S('sf_base') ?: 'https://portal.packzy.com/api/v1', '/');
-  if (S('steadfast_key') === '' || S('steadfast_secret') === '') return ['error' => 'Add your Steadfast API key and secret in Site Settings > Courier.'];
-  [$code, $res] = http_call($post ? 'POST' : 'GET', $base . $path, ['Api-Key: ' . S('steadfast_key'), 'Secret-Key: ' . S('steadfast_secret'), 'Content-Type: application/json'], $post ? json_encode($post) : null, 20);
-  $j = json_decode($res, true);
-  return is_array($j) ? $j : ['error' => 'Courier did not answer (' . ($code ?: 'no connection') . ')'];
-}
+/* Courier: Steadfast + Pathao (inc/courier.php) */
+require_once LL_ROOT . '/inc/courier.php';
+function sf(string $path, ?array $post = null): array { return ll_sf($path, $post); }
 if ($a === 'courier_send') {
-  need('courier'); $no = (string)(body()['no'] ?? ''); $o = find_order($no);
+  need('courier'); $b = body(); $no = (string)($b['no'] ?? ''); $by = ($b['by'] ?? '') === 'pathao' ? 'pathao' : 'steadfast'; $o = find_order($no);
   if (!$o) out(['error' => 'Order not found'], 404);
   if (json_decode((string)$o['courier_json'], true) || $o['tracking'] !== '') out(['error' => 'Already sent to courier.'], 400);
-  $cod = ((int)$o['paid'] || ($o['payment'] ?: 'cod') !== 'cod') ? 0 : (int)$o['total'];
-  $r = sf('/create_order', ['invoice' => $o['code'], 'recipient_name' => $o['name'], 'recipient_phone' => norm_phone($o['phone']), 'recipient_address' => mb_substr($o['address'], 0, 250), 'cod_amount' => $cod, 'note' => (string)$o['note']]);
-  $c = $r['consignment'] ?? null;
-  if (!$c) out(['error' => $r['error'] ?? ($r['message'] ?? 'Courier error'), 'raw' => $r], 400);
-  $cj = ['by' => 'steadfast', 'cid' => (string)($c['consignment_id'] ?? ''), 'code' => (string)($c['tracking_code'] ?? ''), 'st' => (string)($c['status'] ?? 'in_review'), 't' => time()];
-  $st = in_array($o['status'], ['new', 'confirmed'], true) ? 'shipped' : $o['status'];
-  $pdo->prepare('UPDATE orders SET courier_json=?, courier=?, tracking=?, status=?, updated=? WHERE id=?')->execute([json_encode($cj), 'steadfast', $cj['code'], $st, date('Y-m-d H:i:s'), $o['id']]);
+  [$ok, $cj] = ll_courier_book($o, $by);
+  if (!$ok) out(['error' => $cj], 400);
+  $st = in_array($o['status'], ['new', 'confirmed', 'pending', 'processing'], true) ? 'shipped' : $o['status'];
+  $pdo->prepare('UPDATE orders SET courier_json=?, courier=?, tracking=?, status=?, updated=? WHERE id=?')->execute([json_encode($cj), $by, $cj['code'], $st, date('Y-m-d H:i:s'), $o['id']]);
   if ($st === 'shipped' && S('sms_on') === '1' && S('sms_shipped') !== '') send_sms($o['phone'], fill_tpl(S('sms_shipped'), $o + ['tracking' => $cj['code']]));
-  audit("sent $no to courier"); out(['ok' => 1, 'courier' => $c]);
+  audit("sent $no to $by"); out(['ok' => 1, 'courier' => ['tracking_code' => $cj['code']] + $cj]);
 }
 if ($a === 'courier_status') {
   need('courier'); $no = (string)(body()['no'] ?? ''); $o = find_order($no); if (!$o) out(['error' => 'Order not found'], 404);
-  $r = sf('/status_by_invoice/' . rawurlencode($no)); $st = $r['delivery_status'] ?? null;
-  if (!$st) out(['error' => $r['error'] ?? 'No status yet', 'raw' => $r], 400);
-  $cj = json_decode((string)$o['courier_json'], true) ?: ['by' => 'steadfast', 'cid' => '', 'code' => $o['tracking'], 't' => time()]; $cj['st'] = $st;
-  $os = $st === 'delivered' ? 'delivered' : ($st === 'cancelled' ? 'returned' : $o['status']);
-  $pdo->prepare('UPDATE orders SET courier_json=?, status=? WHERE id=?')->execute([json_encode($cj), $os, $o['id']]);
+  $cj = json_decode((string)$o['courier_json'], true) ?: ['by' => $o['courier'] ?: 'steadfast', 'cid' => '', 'code' => $o['tracking'], 't' => time()];
+  $st = ll_courier_fetch($cj, $no);
+  if ($st === '') out(['error' => 'No status from ' . ll_courier_name((string)$cj['by']) . ' yet'], 400);
+  ll_courier_save($o, $cj, $st);
   out(['ok' => 1, 'status' => $st]);
 }
+/* manual: the parcel was booked on the courier's own panel; save courier + tracking so the customer can follow it */
+if ($a === 'courier_manual') {
+  need('courier'); $b = body(); $o = find_order((string)($b['no'] ?? '')); if (!$o) out(['error' => 'Order not found'], 404);
+  $by = in_array($b['by'] ?? '', ['steadfast', 'pathao', 'redx', 'paperfly', 'sundarban', 'other'], true) ? $b['by'] : 'other';
+  $code = ll_clean((string)($b['code'] ?? ''), 60); if ($code === '') out(['error' => 'Type the tracking / consignment ID'], 400);
+  $cj = ['by' => $by, 'cid' => $by === 'pathao' ? $code : '', 'code' => $code, 'st' => '', 't' => time(), 'ct' => 0];
+  $st = in_array($o['status'], ['new', 'confirmed', 'pending', 'processing'], true) ? 'shipped' : $o['status'];
+  $pdo->prepare('UPDATE orders SET courier_json=?, courier=?, tracking=?, status=?, updated=? WHERE id=?')->execute([json_encode($cj), $by, $code, $st, date('Y-m-d H:i:s'), $o['id']]);
+  audit("tracking added for {$o['code']}"); out(['ok' => 1]);
+}
+if ($a === 'pathao_test') { need('settings'); $t = ll_pt_ready() ? ll_pt_token(true) : ''; out($t !== '' ? ['ok' => 1] : ['error' => ll_pt_ready() ? 'Pathao login failed. Check the details.' : 'Fill all Pathao fields first.']); }
 if ($a === 'courier_balance') { need('courier'); $r = sf('/get_balance'); out(isset($r['current_balance']) ? ['ok' => 1, 'balance' => $r['current_balance']] : ['error' => $r['error'] ?? 'Could not read balance']); }
 
 if ($a === 'stats') {
@@ -285,8 +287,8 @@ if ($a === 'stats') {
 }
 
 /* secrets: tokens and keys, never sent back in full. Admin name => settings key */
-const SECRET_MAP = ['capi_token' => 'capi_token', 'capi_test' => 'capi_test', 'sf_key' => 'steadfast_key', 'sf_secret' => 'steadfast_secret', 'sf_base' => 'sf_base', 'sms_url' => 'sms_tpl', 'sms_admin' => 'sms_admin', 'sms_on_order' => 'sms_on', 'sms_on_status' => 'sms_on_status', 'gemini_key' => 'gemini_key', 'ssl_on' => 'online_on', 'ssl_store' => 'ssl_store_id', 'ssl_pass' => 'ssl_store_pass', 'ssl_live' => 'ssl_live'];
-const SECRET_HIDDEN = ['capi_token', 'sf_secret', 'gemini_key', 'sms_url', 'ssl_pass'];
+const SECRET_MAP = ['capi_token' => 'capi_token', 'capi_test' => 'capi_test', 'sf_key' => 'steadfast_key', 'sf_secret' => 'steadfast_secret', 'sf_base' => 'sf_base', 'sms_url' => 'sms_tpl', 'sms_admin' => 'sms_admin', 'sms_on_order' => 'sms_on', 'sms_on_status' => 'sms_on_status', 'gemini_key' => 'gemini_key', 'ssl_on' => 'online_on', 'ssl_store' => 'ssl_store_id', 'ssl_pass' => 'ssl_store_pass', 'ssl_live' => 'ssl_live', 'pt_client_id' => 'pt_client_id', 'pt_client_secret' => 'pt_client_secret', 'pt_user' => 'pt_user', 'pt_pass' => 'pt_pass', 'pt_store' => 'pt_store', 'pt_sandbox' => 'pt_sandbox'];
+const SECRET_HIDDEN = ['capi_token', 'sf_secret', 'pt_client_secret', 'pt_pass', 'gemini_key', 'sms_url', 'ssl_pass'];
 if ($a === 'setup_status') {   // first-time setup checklist on the dashboard (v1.9.2)
   need('settings');
   $n = (int)$pdo->query('SELECT COUNT(*) FROM admins WHERE active=1')->fetchColumn();
@@ -297,7 +299,7 @@ if ($a === 'setup_status') {   // first-time setup checklist on the dashboard (v
     ['delivery', 'Delivery charge inside / outside Dhaka', 'ডেলিভারি চার্জ', 'settings/delivery', S('delivery_in') !== '' && S('delivery_out') !== ''],
     ['pay', 'bKash / Nagad number or online payment', 'বিকাশ/নগদ নম্বর বা অনলাইন পেমেন্ট', 'settings/payment', S('bkash_number') !== '' || S('nagad_number') !== '' || S('ssl_store_id') !== ''],
     ['sms', 'SMS gateway (login codes + order SMS)', 'এসএমএস গেটওয়ে (লগইন কোড ও অর্ডার এসএমএস)', 'settings/sms', S('sms_tpl') !== '' || S('sms_api_key') !== ''],
-    ['courier', 'Steadfast courier keys', 'স্টেডফাস্ট কুরিয়ার কী', 'settings/courier', S('steadfast_key') !== ''],
+    ['courier', 'Courier keys (Steadfast or Pathao)', 'কুরিয়ার কী (স্টেডফাস্ট বা পাঠাও)', 'settings/courier', (S('steadfast_key') !== '' || S('pt_client_id') !== '')],
     ['pixel', 'Facebook Pixel / Google Analytics', 'ফেসবুক পিক্সেল / গুগল অ্যানালিটিক্স', 'settings/pixel', S('pixel_id') !== '' || S('ga_id') !== ''],
     ['seo', 'Google search title and description', 'গুগল সার্চের টাইটেল ও বর্ণনা', 'settings/seo', S('meta_title') !== '' && S('meta_desc') !== ''],
     ['staff', 'Staff logins (Manager / Staff)', 'স্টাফ লগইন (ম্যানেজার/স্টাফ)', 'settings/security', $n > 1],
@@ -316,6 +318,7 @@ if ($a === 'secrets_put') {
     if (!isset(SECRET_MAP[$k])) continue;
     $v = is_bool($v) || is_int($v) ? ($v ? '1' : '0') : ll_clean($v, 600);
     if ($v === '__set__' || (in_array($k, SECRET_HIDDEN, true) && $v === '')) continue;
+    if (str_starts_with($k, 'pt_') && S(SECRET_MAP[$k]) !== $v) set_setting('pt_token', '');
     set_setting(SECRET_MAP[$k], $v);
   }
   audit('changed keys'); out(['ok' => 1]);

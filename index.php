@@ -893,6 +893,7 @@ case 'order':
     <a class="btn" href="<?= url('pay/start/' . $o['code']) ?>?ph=<?= e(substr($o['phone'], -4)) ?>">Pay now <?= money($o['total']) ?></a><?php endif; ?>
     <?php endif; ?>
   </div>
+  <?php require_once LL_ROOT . '/inc/courier.php'; $ctk = ll_courier_card($o); if ($ctk): ?><div class="summary track"><?= $ctk ?></div><?php endif; ?>
   <div class="summary">
     <?php foreach ($items as $it): ?>
     <div class="co-it"><img src="<?= e(img_small($it['img'] ?? '')) ?>" alt="" width="56" height="56"><div><b><?= e($it['name']) ?></b><small><?= $it['shade'] ? e($it['shade']) . ' · ' : '' ?>Qty <?= (int)$it['qty'] ?></small></div><span><?= money($it['qty'] * $it['price']) ?></span></div>
@@ -969,6 +970,7 @@ case 'track':
     <h2>Order <?= e($o['code']) ?></h2>
     <?php if ($at === false): ?><p class="status">Status: <b><?= e(ORDER_STATUS_EN[$o['status']] ?? $o['status']) ?></b></p>
     <?php else: ?><ol class="steps"><?php foreach ($steps as $i => $s): ?><li class="<?= $i <= $at ? 'done' : '' ?>"><?= e(ORDER_STATUS_EN[$s]) ?></li><?php endforeach; ?></ol><?php endif; ?>
+    <?php require_once LL_ROOT . '/inc/courier.php'; echo ll_courier_card($o); ?>
     <div class="row total"><span>Total</span><b><?= money($o['total']) ?></b></div>
   </div>
   <?php endif; ?>
