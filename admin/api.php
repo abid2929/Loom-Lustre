@@ -365,8 +365,14 @@ if ($a === 'ai') {
   need('products'); $key = S('gemini_key');
   if ($key === '') out(['error' => 'nokey']);
   $prompt = ll_clean(body()['prompt'] ?? '', 2000);
-  [, $res] = http_call('POST', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' . rawurlencode($key), ['Content-Type: application/json'], json_encode(['contents' => [['parts' => [['text' => $prompt]]]]]), 30);
-  $j = json_decode($res, true); $t = $j['candidates'][0]['content']['parts'][0]['text'] ?? null;
+  // v2.0.15: Google retires old model names, so try the current ones in order. Header auth works for both AIza... and AQ.... keys.
+  $t = null; $err = '';
+  foreach (['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'] as $m) {
+    [, $res] = http_call('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' . $m . ':generateContent', ['Content-Type: application/json', 'x-goog-api-key: ' . $key], json_encode(['contents' => [['parts' => [['text' => $prompt]]]]]), 30);
+    $j = json_decode((string)$res, true); $t = $j['candidates'][0]['content']['parts'][0]['text'] ?? null;
+    if ($t) break; $err = (string)($j['error']['status'] ?? '');
+    if (in_array($err, ['UNAUTHENTICATED', 'PERMISSION_DENIED', 'INVALID_ARGUMENT'], true) && !str_contains((string)($j['error']['message'] ?? ''), 'model')) break;
+  }
   out($t ? ['ok' => 1, 'text' => $t] : ['error' => 'AI did not answer. Check the Gemini key.']);
 }
 

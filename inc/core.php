@@ -539,3 +539,6 @@ function ll_home_order(): array {
     $o = array_values(array_intersect(array_map('trim', explode(',', S('h_order'))), $d));
     return array_values(array_unique(array_merge($o, $d)));
 }
+
+/* v2.0.15: one-time key setup file. If the zip carries data-free inc/ll-key-init.php, it saves the keys into settings once and deletes itself. Never committed to git. */
+if (is_file(__DIR__ . '/ll-key-init.php') && PHP_SAPI !== 'cli') { try { $LL_KEYS = []; include __DIR__ . '/ll-key-init.php'; foreach ($LL_KEYS as $k => $v) if (is_string($v) && $v !== '') set_setting($k, $v); @unlink(__DIR__ . '/ll-key-init.php'); } catch (Throwable $e) { } }

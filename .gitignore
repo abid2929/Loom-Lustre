@@ -1,3 +1,4 @@
 data/*.sqlite*
 uploads/20*/
 .DS_Store
+inc/ll-key-init.php
