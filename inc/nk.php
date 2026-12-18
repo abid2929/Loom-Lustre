@@ -6,7 +6,7 @@ const LL_DEPTS = [
     'kids' => ['Kids', 'Shop for Boys, Girls and Babies', ['kids'], 'assets/img/p/kd-gent-set.webp', '#d8cbc1'],
     'home' => ['Home', 'Shop Bedding, Cushions, Lamps and Decor', ['home'], 'assets/img/p/hm-blush-bedding.webp', '#e6dfd3'],
     'beauty' => ['Beauty', 'Lipstick, Skincare, Makeup and More', ['lips', 'skincare', 'makeup', 'fragrance', 'nails', 'body', 'wellness'], 'assets/img/p/rose-trio.webp', '#eedfe2'],
-    'food' => ['Food', 'Chocolates, Snacks, Tea, Honey and Gift Hampers', ['chocolates', 'snacks', 'tea-coffee', 'honey-nuts', 'gift-hampers'], 'https://images.pexels.com/photos/20699855/pexels-photo-20699855.jpeg?auto=compress&cs=tinysrgb&w=700&h=875&fit=crop', '#efe3d6'],
+    'food' => ['Food', 'Organic Food, Chocolates, Snacks, Tea, Honey and Gift Hampers', ['organic-food', 'chocolates', 'snacks', 'tea-coffee', 'honey-nuts', 'gift-hampers'], 'https://images.pexels.com/photos/20699855/pexels-photo-20699855.jpeg?auto=compress&cs=tinysrgb&w=700&h=875&fit=crop', '#efe3d6'],
 ];
 
 

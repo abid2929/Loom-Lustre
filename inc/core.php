@@ -133,6 +133,19 @@ function db(): PDO {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v22_beauty','1')");
         require_once __DIR__ . '/catalog_seed.php'; ll_seed_beauty2($pdo);
     }
+    // v2.0.19: 2-3 photos of the SAME product for the beauty list items (only where the owner kept our single photo)
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v23_bp_photos'")->fetchColumn() && is_file(__DIR__ . '/beauty2-photos.json')) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v23_bp_photos','1')");
+        $map = json_decode((string)file_get_contents(__DIR__ . '/beauty2-photos.json'), true) ?: [];
+        $sel = $pdo->prepare('SELECT id, images FROM products WHERE ext_id=?'); $up = $pdo->prepare('UPDATE products SET images=? WHERE id=?');
+        foreach ($map as $sku => $extra) { $sel->execute([$sku]); $r = $sel->fetch(); if (!$r) continue; $a = json_decode((string)$r['images'], true) ?: [];
+            if (count($a) === 1 && str_starts_with((string)$a[0], 'assets/img/p/bp/')) $up->execute([json_encode(array_merge($a, $extra), JSON_UNESCAPED_SLASHES), $r['id']]); }
+    }
+    // v2.0.19: Organic Food category in the Food department (owner adds the products in admin)
+    if (!$pdo->query("SELECT 1 FROM settings WHERE k='v23_organic'")->fetchColumn() && (int)$pdo->query("SELECT COUNT(*) FROM categories WHERE slug='chocolates'")->fetchColumn() > 0) {
+        $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v23_organic','1')");
+        if (!$pdo->query("SELECT 1 FROM categories WHERE slug='organic-food'")->fetchColumn()) $pdo->prepare('INSERT INTO categories(name,slug,tagline,image,sort) VALUES(?,?,?,?,?)')->execute(['Organic Food', 'organic-food', 'Pure, natural and chemical-free food', '', (int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM categories')->fetchColumn() + 1]);
+    }
     // v1.9.1: old beauty-only shop texts become fashion + beauty (only when the owner has not changed them)
     if (!$pdo->query("SELECT 1 FROM settings WHERE k='v19_text'")->fetchColumn()) {
         $pdo->exec("INSERT OR REPLACE INTO settings(k,v) VALUES('v19_text','1')");

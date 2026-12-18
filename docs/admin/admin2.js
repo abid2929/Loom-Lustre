@@ -4,7 +4,7 @@ const disc = x => x.o && x.p && x.o > x.p ? Math.round((x.o - x.p) / x.o * 100) 
 const stockCell = x => x.st === undefined || x.st === "" ? '<span class="mu">—</span>' : `<b style="color:${x.st < 10 ? "var(--rd)" : "var(--gr)"}">${x.st}</b>`;
 const badges = x => [x.ft && '<span class="tag o">Featured</span>', x.fs && '<span class="tag r">Flash sale</span>', x.nw && '<span class="tag v">New</span>', x.bs && '<span class="tag g">Best seller</span>', x.off && '<span class="tag">Hidden</span>'].filter(Boolean).join(" ");
 /* v2.0.16: food products get food words (Pack / weight), no shades or size guide fields */
-const FOOD_K = ["chocolates", "snacks", "tea-coffee", "honey-nuts", "gift-hampers"];
+const FOOD_K = ["organic-food", "chocolates", "snacks", "tea-coffee", "honey-nuts", "gift-hampers"];
 function discCalc() { const r = +($("#pf [name=reg]") || {}).value || 0, sl = +($("#pf [name=sale]") || {}).value || 0, el = $("#discL"); if (!el) return;
   if (r > 0 && sl > 0 && sl < r) { const pc = Math.round(100 - sl * 100 / r); el.className = "disc-live on"; el.innerHTML = `<b>${pc}% OFF</b> · কাস্টমার বাঁচাবে ৳${(r - sl).toLocaleString("en-IN")} · সাইটে অটো দেখাবে`; }
   else if (sl > 0 && r > 0 && sl >= r) { el.className = "disc-live bad"; el.textContent = "Sale price must be lower than regular price · সেল দাম রেগুলার দামের চেয়ে কম দিন"; }

@@ -643,7 +643,7 @@ case 'shop': case 'all': case 'brand': case 'c': case 'new': case 'sale': case '
       </form>
       <?php if ($chips): ?><div class="nkl-chips"><?php foreach ($chips as [$l, $h]): ?><a href="<?= e($h) ?>" rel="nofollow"><?= e($l) ?> <?= icon('close', 12) ?></a><?php endforeach; ?><a class="clr" href="<?= e($reset) ?>" rel="nofollow">Clear all</a></div><?php endif; ?>
       <?php if (!$list): ?>
-        <div class="empty-box"><?= icon('search', 40) ?><h2>Nothing found</h2><p><?= $nsel ? 'No product matches these filters. Remove one to see more.' : 'Try another word, like saree, sneakers or headphones.' ?></p><a class="btn" href="<?= e($nsel ? $reset : url('shop')) ?>"><?= $nsel ? 'Clear filters' : 'See all products' ?></a></div>
+        <?php if (!$nsel && $page === 'c'): ?><div class="empty-box"><?= icon('bag', 40) ?><h2>Coming soon</h2><p>New products are being added here. Please check back in a few days.</p><a class="btn" href="<?= url('shop') ?>">See all products</a></div><?php else: ?><div class="empty-box"><?= icon('search', 40) ?><h2>Nothing found</h2><p><?= $nsel ? 'No product matches these filters. Remove one to see more.' : 'Try another word, like saree, sneakers or headphones.' ?></p><a class="btn" href="<?= e($nsel ? $reset : url('shop')) ?>"><?= $nsel ? 'Clear filters' : 'See all products' ?></a></div><?php endif; ?>
       <?php else: ?>
         <?php $per = 48; $pgs = (int)ceil(count($list) / $per); $pg = max(1, min($pgs, (int)($_GET['pg'] ?? 1))); ?>
         <?= product_grid(array_slice($list, ($pg - 1) * $per, $per), 'grid lxl-grid') ?>
