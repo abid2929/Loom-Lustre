@@ -329,12 +329,13 @@ function product_card(array $p, bool $lazy = true): string {
         ? '<a class="quick" href="' . $url . '" aria-label="Choose shade for ' . e($p['name']) . '">' . icon('bag', 18) . '<span>Choose shade</span></a>'
         : '<button class="quick" data-add="' . (int)$p['id'] . '" aria-label="Add ' . e($p['name']) . ' to bag">' . icon('bag', 18) . '<span>Add to bag</span></button>';
     $h .= '</div><div class="card-b">';
-    if (ll_lux() && !empty($p['is_new'])) $h .= '<em class="lx-latest">Latest Style</em>';
+    if (ll_lux()) $h .= !empty($p['is_new']) ? '<em class="lx-latest">Latest Style</em>' : '<em class="lx-latest lx-ph" aria-hidden="true">&nbsp;</em>';   // same height on every card: text lines up in a row
     $h .= '<small class="card-cat">' . e($p['brand'] ?: ($p['cat_name'] ?? '')) . '</small>';
     $dots = ll_color_dots((string)$p['shades']);
     $h .= '<h3><a href="' . $url . '">' . e($p['name']) . '</a></h3>';
     if ($rn) $h .= '<span class="card-r"><span class="stars">' . str_repeat('★', (int)round($ravg)) . '<i>' . str_repeat('★', 5 - (int)round($ravg)) . '</i></span>(' . $rn . ')</span>';
     elseif ($p['size'] !== '') $h .= '<p class="card-s">' . e($p['size']) . ($shades ? ' · ' . count($shades) . ' shades' : '') . '</p>';
+    else $h .= '<p class="card-s" aria-hidden="true">&nbsp;</p>';   // keeps price on the same line as the next card
     $h .= '<div class="price"><b>' . money($p['price']) . '</b>';
     if ($off > 0) $h .= '<s>' . money($p['old_price']) . '</s>' . '<i class="lx-off">' . $off . '% Off</i>';
     $h .= '</div>';

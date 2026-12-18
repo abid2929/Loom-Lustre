@@ -252,7 +252,8 @@ function orderTable(list, opts = {}) {
   all.forEach(o => { const h = hist[o.phone] = hist[o.phone] || { n: 0, ok: 0, bad: 0 }; h.n++; if (o.status === "delivered") h.ok++; if (o.status === "cancelled" || o.status === "returned") h.bad++; });
   const d2 = t => { const d = new Date(typeof t === "number" ? t * 1000 : String(t).replace(" ", "T")); return isNaN(d) ? [esc(t), ""] : [d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })] };
   const payL = o => o.pay === "cod" ? "COD" : o.pay === "online" ? "Online" : (o.pay || "").replace(/^./, c => c.toUpperCase());
-  return `<div class="olx">${list.map(o => { const h = hist[o.phone] || { n: 1, ok: 0, bad: 0 }, fin = h.ok + h.bad, pc = fin ? Math.round(h.ok / fin * 100) : null, [dd, tt] = d2(o.t), it = (o.items || [])[0] || {}, more = (o.items || []).length - 1;
+  const leg = list.some(o => o.status === "pending" || o.status === "processing") ? `<div class="oleg"><span><i style="background:#f0b400"></i>Pending · কাজ বাকি</span><span><i style="background:#f7d154"></i>Processing · চলছে, এখনো পাঠানো হয়নি</span><span>Change the status and the yellow goes away · স্ট্যাটাস বদলালে হলুদ চলে যাবে</span></div>` : "";
+  return `${leg}<div class="olx">${list.map(o => { const h = hist[o.phone] || { n: 1, ok: 0, bad: 0 }, fin = h.ok + h.bad, pc = fin ? Math.round(h.ok / fin * 100) : null, [dd, tt] = d2(o.t), it = (o.items || [])[0] || {}, more = (o.items || []).length - 1;
     return `<div class="olr os-${esc(o.status)}">
    ${opts.sel ? `<label class="olr-c"><input type="checkbox" class="osel" value="${esc(o.no)}"></label>` : ""}
    <div class="olr-no"><a href="#orders/${esc(o.no)}" onclick="viewOrder('${esc(o.no)}');return false">${esc(o.no)}</a>${o.src && o.src !== "website" ? `<span class="tag">${esc(o.src)}</span>` : ""}</div>
@@ -294,7 +295,33 @@ function viewOrder(no) {
    ${(o.hist || []).length ? `<p class="mu sm" style="margin:12px 0 0">History: ${o.hist.map(h => `${STATUS[h.s]} by ${esc(h.u)} (${dt(h.t)})`).join(" → ")}</p>` : ""}
   </div><div class="mf">${can("settings") ? `<button class="btn rd" onclick="delOrder('${esc(o.no)}')">${ic("trash")} Delete</button>` : ""}<span style="flex:1"></span>
    ${can("courier") && !o.courier && !["cancelled", "delivered"].includes(o.status) ? `<button class="btn w" onclick="sendCourier('${esc(o.no)}',this)">${ic("truck")} Send to Steadfast</button><button class="btn w" onclick="sendCourier('${esc(o.no)}',this,'pathao')">${ic("truck")} Send to Pathao</button><button class="btn w" onclick="manualTrk('${esc(o.no)}')">${ic("edit")} Add tracking by hand</button>` : ""}
-   <button class="btn w" onclick="invoice('${esc(o.no)}')">${ic("print")} Invoice</button><button class="btn" onclick="saveOrder('${esc(o.no)}')">Save changes</button></div>`, true);
+   <button class="btn w" onclick="editOrder('${esc(o.no)}')">${ic("edit")} Edit order · এডিট</button><button class="btn w" onclick="invoice('${esc(o.no)}')">${ic("print")} Invoice</button><button class="btn" onclick="saveOrder('${esc(o.no)}')">Save changes</button></div>`, true);
+}
+/* v2.0.21: edit an order: name, phone, district, thana, full address, delivery area/charge, item quantities */
+const BD_DISTRICTS = ["Bagerhat","Bandarban","Barguna","Barishal","Bhola","Bogura","Brahmanbaria","Chandpur","Chapainawabganj","Chattogram","Chuadanga","Cox's Bazar","Cumilla","Dhaka","Dinajpur","Faridpur","Feni","Gaibandha","Gazipur","Gopalganj","Habiganj","Jamalpur","Jashore","Jhalokathi","Jhenaidah","Joypurhat","Khagrachhari","Khulna","Kishoreganj","Kurigram","Kushtia","Lakshmipur","Lalmonirhat","Madaripur","Magura","Manikganj","Meherpur","Moulvibazar","Munshiganj","Mymensingh","Naogaon","Narail","Narayanganj","Narsingdi","Natore","Netrokona","Nilphamari","Noakhali","Pabna","Panchagarh","Patuakhali","Pirojpur","Rajbari","Rajshahi","Rangamati","Rangpur","Satkhira","Shariatpur","Sherpur","Sirajganj","Sunamganj","Sylhet","Tangail","Thakurgaon"];
+function oeLine(o) {
+  if (o.addr) return o.addr;
+  let a = String(o.address || "");
+  [o.district, o.thana].forEach(x => { if (x && a.toLowerCase().endsWith(", " + x.toLowerCase())) a = a.slice(0, a.length - x.length - 2); });
+  return a;
+}
+function editOrder(no) {
+  const o = (DB.orders || []).find(o => o.no === no); if (!o) return toast("Order not found");
+  const dl = (DB.site || {}).delivery || {}, dIn = +(dl.inside ?? dl.in ?? 0), dOut = +(dl.outside ?? dl.out ?? 0);
+  modal(`<div class="mh"><h3>Edit order ${esc(o.no)} · অর্ডার এডিট</h3><button class="ic" onclick="closeModal()">✕</button></div><form class="mb form oedit" id="oef" onsubmit="return false">
+   <div class="row r2"><div class="fld"><label>Customer name · নাম</label><input name="name" value="${esc(o.name)}" required></div><div class="fld"><label>Mobile · মোবাইল</label><input name="phone" value="${esc(o.phone)}" inputmode="tel" required></div></div>
+   <div class="row r2"><div class="fld"><label>District · জেলা</label><input name="district" list="oeD" value="${esc(o.district || "")}" placeholder="e.g. Dhaka" autocomplete="off"><datalist id="oeD">${BD_DISTRICTS.map(d => `<option value="${esc(d)}">`).join("")}</datalist></div><div class="fld"><label>Thana / Upazila · থানা</label><input name="thana" value="${esc(o.thana || "")}" placeholder="e.g. Mirpur"></div></div>
+   <div class="fld"><label>Full address · পুরো ঠিকানা (house, road, area)</label><textarea name="addr" rows="2" required>${esc(oeLine(o))}</textarea></div>
+   <div class="row r2"><div class="fld"><label>Delivery area</label><select name="area" data-in="${dIn}" data-out="${dOut}" onchange="oeArea(this)"><option value="in" ${o.area !== "out" ? "selected" : ""}>Inside Dhaka</option><option value="out" ${o.area === "out" ? "selected" : ""}>Outside Dhaka</option></select></div><div class="fld"><label>Delivery charge (৳)</label><input name="delivery" type="number" min="0" value="${o.ship}"></div></div>
+   <div class="fld"><label>Items · পরিমাণ (0 = remove)</label>${o.items.map((i, k) => `<div class="it-q"><span>${esc(i.n)}${i.v ? ` <span class="tag">${esc(i.v)}</span>` : ""}<small>${tk(i.p)} each</small></span><input type="number" min="0" max="50" data-q="${k}" value="${i.q}"></div>`).join("")}</div>
+   <p class="mu sm" style="margin:0">Total is worked out again by itself. Stock is put back or taken out when you change a quantity. পরিমাণ বদলালে টোটাল আর স্টক নিজে ঠিক হবে।</p>
+  </form><div class="mf"><button class="btn w" onclick="viewOrder('${esc(o.no)}')">Back</button><span style="flex:1"></span><button class="btn" onclick="saveEdit('${esc(o.no)}',this)">Save order · সেভ</button></div>`, true);
+}
+function oeArea(sel) { const v = +sel.dataset[sel.value === "out" ? "out" : "in"]; if (v > 0) sel.form.delivery.value = v }
+async function saveEdit(no, b) {
+  const F = new FormData($("#oef")), qty = $$("#oef [data-q]").map(x => +x.value || 0);
+  b.disabled = true; const j = await api("order_edit", { no, name: F.get("name"), phone: F.get("phone"), district: F.get("district"), thana: F.get("thana"), addr: F.get("addr"), area: F.get("area"), delivery: +F.get("delivery") || 0, qty }); b.disabled = false;
+  if (j.error) return toast(j.error); toast("Order saved ✓"); await load("orders", true); viewOrder(no); route();
 }
 async function saveOrder(no) {
   const j = await api("order_update", { no, status: $("#ost").value, admin_note: $("#onote").value, paid: $("#opaid").checked });

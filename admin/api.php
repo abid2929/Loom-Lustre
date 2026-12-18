@@ -236,6 +236,32 @@ if ($a === 'order_update') {
   if ($status !== $o['status'] && S('sms_on_status') === '1') send_sms($o['phone'], 'Dear ' . $o['name'] . ', your ' . S('shop_name') . ' order ' . $no . ' is now ' . strtoupper((string)$b['status']) . '.', true);
   audit("order $no updated"); out(['ok' => 1]);
 }
+if ($a === 'order_edit') {   // v2.0.21: fix customer, address (district / thana / full) and items of an order
+  need('orders'); $b = body(); $no = (string)($b['no'] ?? ''); $o = find_order($no);
+  if (!$o) out(['error' => 'Order not found'], 404);
+  $name = ll_clean($b['name'] ?? $o['name'], 80); $phone = norm_phone((string)($b['phone'] ?? $o['phone']));
+  if ($name === '' || !preg_match('/^01[3-9]\d{8}$/', $phone)) out(['error' => 'Name and a valid 11 digit mobile number are needed.'], 422);
+  $district = ll_clean($b['district'] ?? '', 40); foreach (LL_DISTRICTS as $dd) if (strcasecmp($dd, $district) === 0) $district = $dd;
+  $thana = ll_clean($b['thana'] ?? '', 60); $line = ll_clean($b['addr'] ?? '', 300);
+  if ($line === '') out(['error' => 'Please write the full address.'], 422);
+  $area = ($b['area'] ?? $o['area']) === 'out' ? 'out' : 'in';
+  $old = json_decode((string)$o['items'], true) ?: []; $isum0 = 0; foreach ($old as $it) $isum0 += (int)$it['qty'] * (int)$it['price'];
+  $disc = max(0, $isum0 - (int)$o['subtotal']);   // coupon given at checkout stays
+  $new = []; $live = !in_array($o['status'], ['cancelled', 'returned'], true);
+  $st = $pdo->prepare('UPDATE products SET stock=MAX(0,stock-?), sold=MAX(0,sold+?) WHERE id=?');
+  foreach ($old as $i => $it) {
+    $q = isset($b['qty'][$i]) ? max(0, min(50, (int)$b['qty'][$i])) : (int)$it['qty'];
+    $d = $q - (int)$it['qty']; if ($d && $live) $st->execute([$d, $d, (int)$it['id']]);
+    if ($q > 0) { $it['qty'] = $q; $new[] = $it; }
+  }
+  if (!$new) out(['error' => 'An order needs at least one item. Cancel the order instead.'], 422);
+  $isum = 0; foreach ($new as $it) $isum += (int)$it['qty'] * (int)$it['price'];
+  $sub = max(0, $isum - min($disc, $isum)); $del = isset($b['delivery']) ? max(0, min(5000, (int)$b['delivery'])) : (int)$o['delivery'];
+  $hist = json_decode((string)$o['hist'], true) ?: []; $hist[] = ['t' => time(), 's' => LL_ST_TO_ADMIN[$o['status']] ?? 'pending', 'u' => me()['u'] . ' (edited)'];
+  $pdo->prepare('UPDATE orders SET name=?, phone=?, address=?, district=?, thana=?, addr=?, area=?, items=?, subtotal=?, delivery=?, total=?, hist=?, seen=1, updated=? WHERE id=?')
+      ->execute([$name, $phone, ll_full_addr($line, $thana, $district), $district, $thana, $line, $area, json_encode($new, JSON_UNESCAPED_UNICODE), $sub, $del, $sub + $del, json_encode($hist), date('Y-m-d H:i:s'), $o['id']]);
+  audit("order $no edited"); out(['ok' => 1]);
+}
 if ($a === 'order_del') {
   need('settings'); $no = (string)(body()['no'] ?? '');
   $pdo->prepare('DELETE FROM orders WHERE code=?')->execute([$no]); audit("deleted order $no"); out(['ok' => 1]);

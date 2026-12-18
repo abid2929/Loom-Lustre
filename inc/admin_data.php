@@ -33,7 +33,7 @@ function ll_get(string $c) {
             $imgs = p_images($p); $tags = json_decode((string)($p['image_tags'] ?? '{}'), true) ?: [];
             $x = ['id' => (string)$p['id'], 'n' => $p['name'], 'b' => $p['brand']];
             if ($p['size'] !== '') $x['t'] = $p['size'];
-            if ($imgs) { if (preg_match('~^https?://~', $imgs[0])) $x['r'] = $imgs[0]; else $x['i'] = $imgs[0]; }
+            if ($imgs) { if (preg_match('~^https?://~', $imgs[0])) $x['r'] = $imgs[0]; else $x['i'] = $imgs[0]; if (($tags[$imgs[0]] ?? '') !== '') $x['ic'] = (string)$tags[$imgs[0]]; }
             foreach (array_slice($imgs, 1) as $g) $x['g'][] = ['s' => $g, 'c' => (string)($tags[$g] ?? '')];
             if ((int)$p['price'] > 0) $x['p'] = (int)$p['price'];
             if ((int)$p['old_price'] > (int)$p['price']) $x['o'] = (int)$p['old_price'];
@@ -81,7 +81,7 @@ function ll_get(string $c) {
         $out = [];
         foreach ($pdo->query('SELECT * FROM orders ORDER BY id DESC') as $o) {
             $items = array_map(fn($i) => ['id' => (string)($i['id'] ?? ''), 'n' => (string)($i['name'] ?? ''), 'v' => (string)($i['shade'] ?? ''), 'q' => (int)($i['qty'] ?? 1), 'p' => (int)($i['price'] ?? 0), 'i' => (string)($i['img'] ?? '')], json_decode((string)$o['items'], true) ?: []);
-            $x = ['no' => $o['code'], 't' => strtotime((string)$o['created']) ?: 0, 'name' => $o['name'], 'phone' => $o['phone'], 'address' => $o['address'], 'area' => $o['area'] === 'out' ? 'out' : 'in', 'note' => (string)$o['note'],
+            $x = ['no' => $o['code'], 't' => strtotime((string)$o['created']) ?: 0, 'name' => $o['name'], 'phone' => $o['phone'], 'address' => $o['address'], 'district' => (string)($o['district'] ?? ''), 'thana' => (string)($o['thana'] ?? ''), 'addr' => (string)($o['addr'] ?? ''), 'area' => $o['area'] === 'out' ? 'out' : 'in', 'note' => (string)$o['note'],
                 'pay' => $o['payment'] ?: 'cod', 'trx' => (string)$o['trx_id'], 'items' => $items, 'sub' => (int)$o['subtotal'], 'ship' => (int)$o['delivery'], 'total' => (int)$o['total'],
                 'status' => LL_ST_TO_ADMIN[$o['status']] ?? 'pending', 'src' => $o['src'] ?: 'website', 'admin_note' => (string)$o['admin_note'], 'paid' => (int)$o['paid'], 'hist' => json_decode((string)$o['hist'], true) ?: []];
             $cj = json_decode((string)$o['courier_json'], true);
@@ -111,7 +111,7 @@ function ll_put(string $c, array $d): string {
             foreach (array_values($list) as $j => $x) {
                 if (!is_array($x) || ll_clean($x['n'] ?? '') === '') continue;
                 $imgs = []; $tags = [];
-                foreach (array_merge([['s' => $x['i'] ?? ($x['r'] ?? ''), 'c' => '']], (array)($x['g'] ?? [])) as $g) {
+                foreach (array_merge([['s' => $x['i'] ?? ($x['r'] ?? ''), 'c' => (string)($x['ic'] ?? '')]], (array)($x['g'] ?? [])) as $g) {
                     $s = (string)($g['s'] ?? ''); if ($s === '') continue;
                     if (!ll_is_local($s) && !preg_match('~^https://[^\s"<>]+$~', $s)) continue;
                     $imgs[] = mb_substr($s, 0, 600); if (($g['c'] ?? '') !== '') $tags[$s] = ll_clean($g['c'], 60);
@@ -128,7 +128,7 @@ function ll_put(string $c, array $d): string {
                 if (!$ex && $id !== '') { $q = $pdo->prepare('SELECT id, image_tags, images FROM products WHERE ext_id=?'); $q->execute([$id]); $ex = $q->fetch(); }
                 if ($ex) {   // keep the shade tag the main photo already had
                     $old_tags = json_decode((string)$ex['image_tags'], true) ?: [];
-                    if ($imgs && isset($old_tags[$imgs[0]])) $tags[$imgs[0]] = $old_tags[$imgs[0]];
+                    if ($imgs && !array_key_exists('ic', $x) && isset($old_tags[$imgs[0]])) $tags[$imgs[0]] = $old_tags[$imgs[0]];
                 }
                 $row['image_tags'] = json_encode((object)$tags, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 if ($ex) {

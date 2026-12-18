@@ -497,7 +497,9 @@
       totals();
     });
     $$('[name=area]', co).forEach(function (r) { r.addEventListener('change', totals); });
-    try { var saved = JSON.parse(localStorage.getItem('ll_me') || '{}'); ['name', 'phone', 'address'].forEach(function (k) { if (saved[k]) co.elements[k].value = saved[k]; }); if (saved.area) { var ra = co.querySelector('[name=area][value=' + saved.area + ']'); if (ra) ra.checked = true; } } catch (e) {}
+    // district typed: pick Inside / Outside Dhaka by itself (customer can still change it)
+    if (co.elements.district) co.elements.district.addEventListener('change', function () { var v = this.value.trim().toLowerCase(); if (!v) return; var ra = co.querySelector('[name=area][value=' + (v === 'dhaka' ? 'in' : 'out') + ']'); if (ra && !ra.checked) { ra.checked = true; ra.dispatchEvent(new Event('change', { bubbles: true })); } });
+    try { var saved = JSON.parse(localStorage.getItem('ll_me') || '{}'); ['name', 'phone', 'address', 'district', 'thana'].forEach(function (k) { if (saved[k] && co.elements[k]) co.elements[k].value = saved[k]; }); if (saved.area) { var ra = co.querySelector('[name=area][value=' + saved.area + ']'); if (ra) ra.checked = true; } } catch (e) {}
     // logged-in customer: fill from the account and offer saved addresses
     if (!LL.demo) fetch(B + 'api/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.in) return; var m = j.me, f = co.elements;
@@ -519,13 +521,15 @@
       var phone = f.phone.value.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '').replace(/^880/, '0');
       if (!f.name.value.trim()) bad.push(f.name);
       if (!/^01[3-9]\d{8}$/.test(phone)) bad.push(f.phone);
-      if (f.address.value.trim().length < 8) bad.push(f.address);
+      if (f.district && !f.district.value.trim()) bad.push(f.district);
+      if (f.thana && !f.thana.value.trim()) bad.push(f.thana);
+      if (f.address.value.trim().length < 5) bad.push(f.address);
       var pay = (co.querySelector('[name=payment]:checked') || {}).value || 'cod';
       if (pay !== 'cod' && pay !== 'online' && f.trx.value.replace(/\W/g, '').length < 6) bad.push(f.trx);
-      if (bad.length) { bad.forEach(function (x) { x.classList.add('bad'); }); bad[0].focus(); er.textContent = 'Please fill in your name, a valid 11 digit mobile number and your full address' + (pay !== 'cod' && pay !== 'online' ? ', and the Transaction ID.' : '.'); er.hidden = false; return; }
+      if (bad.length) { bad.forEach(function (x) { x.classList.add('bad'); }); bad[0].focus(); er.textContent = 'Please fill in your name, a valid 11 digit mobile number, district, thana and full address' + (pay !== 'cod' && pay !== 'online' ? ', and the Transaction ID.' : '.'); er.hidden = false; return; }
       if (!data || !data.c.length) return;
-      var body = { coupon: cpOk ? cpOk.code : '', name: f.name.value, phone: phone, address: f.address.value, area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
-      save('ll_me', { name: body.name, phone: phone, address: body.address, area: body.area });
+      var body = { coupon: cpOk ? cpOk.code : '', name: f.name.value, phone: phone, address: f.address.value, district: f.district ? f.district.value : '', thana: f.thana ? f.thana.value : '', area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+      save('ll_me', { name: body.name, phone: phone, address: body.address, district: body.district, thana: body.thana, area: body.area });
       btn.disabled = true; btn.textContent = 'Placing your order...';
       if (LL.demo) { // GitHub Pages preview: no server, so show a sample confirmation
         var code = 'LL' + Date.now().toString().slice(-8);

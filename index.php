@@ -69,14 +69,18 @@ if ($page === 'api') {
         if (!rate_ok('order', 6, 3600)) json_out(['ok' => false, 'error' => 'Too many orders from this connection. Please call us.'], 429);
         $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80));
         $phone = norm_phone((string)($in['phone'] ?? ''));
-        $addr = trim(mb_substr((string)($in['address'] ?? ''), 0, 400));
+        $addrLine = trim(mb_substr((string)($in['address'] ?? ''), 0, 300));
+        $district = trim(mb_substr((string)($in['district'] ?? ''), 0, 40)); $thana = trim(mb_substr((string)($in['thana'] ?? ''), 0, 60));
+        foreach (LL_DISTRICTS as $dd) if (strcasecmp($dd, $district) === 0) $district = $dd;   // tidy spelling
+        $addr = ll_full_addr($addrLine, $thana, $district);
         $area = ($in['area'] ?? '') === 'out' ? 'out' : 'in';
         $note = trim(mb_substr((string)($in['note'] ?? ''), 0, 400));
         $pay = (string)($in['payment'] ?? 'cod'); if (!isset(PAYMENTS[$pay]) || S($pay . '_on') !== '1') $pay = S('cod_on') === '1' ? 'cod' : $pay;
         if ($pay === 'online') { require_once __DIR__ . '/inc/pay.php'; if (!ll_ssl_ready()) $pay = S('cod_on') === '1' ? 'cod' : 'online'; }
         $trx = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', mb_substr((string)($in['trx'] ?? ''), 0, 30)));
         if (!in_array($pay, ['cod', 'online'], true) && strlen($trx) < 6) json_out(['ok' => false, 'error' => 'Please write the Transaction ID from your ' . PAYMENTS[$pay] . ' message.'], 422);
-        if ($name === '' || $addr === '') json_out(['ok' => false, 'error' => 'Please write your name and full address.'], 422);
+        if ($name === '' || $addrLine === '') json_out(['ok' => false, 'error' => 'Please write your name and full address.'], 422);
+        if (array_key_exists('district', $in) && ($district === '' || $thana === '')) json_out(['ok' => false, 'error' => 'Please write your district and thana.'], 422);
         if (!preg_match('/^01[3-9]\d{8}$/', $phone)) json_out(['ok' => false, 'error' => 'Please give a valid 11 digit mobile number (01XXXXXXXXX).'], 422);
         $items = []; $sub = 0;
         $st = db()->prepare('SELECT * FROM products WHERE id=? AND active=1');
@@ -100,8 +104,8 @@ if ($page === 'api') {
         $now = date('Y-m-d H:i:s');
         $pdo = db();
         $pdo->beginTransaction();
-        $pdo->prepare('INSERT INTO orders(code,name,phone,address,area,note,items,subtotal,delivery,total,ip,created,updated,payment,trx_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub - $disc, $del, $sub - $disc + $del, client_ip(), $now, $now, $pay, in_array($pay, ['cod', 'online'], true) ? '' : $trx]);
+        $pdo->prepare('INSERT INTO orders(code,name,phone,address,area,note,items,subtotal,delivery,total,ip,created,updated,payment,trx_id,district,thana,addr) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$code, $name, $phone, $addr, $area, $note, json_encode($items, JSON_UNESCAPED_UNICODE), $sub - $disc, $del, $sub - $disc + $del, client_ip(), $now, $now, $pay, in_array($pay, ['cod', 'online'], true) ? '' : $trx, $district, $thana, $addrLine]);
         $dec = $pdo->prepare('UPDATE products SET stock=MAX(0,stock-?), sold=sold+? WHERE id=?');
         foreach ($items as $it) $dec->execute([$it['qty'], $it['qty'], $it['id']]);
         $pdo->commit();
@@ -672,6 +676,7 @@ case 'p':
     $sizes = list_csv((string)($p['sizes'] ?? ''));
     $itags = json_decode((string)($p['image_tags'] ?? '{}'), true) ?: [];
     $shadeImg = []; foreach ($itags as $im => $t) $shadeImg[$t] ??= img_url($im);
+    if ($shadeImg && $shades && !isset($shadeImg[$shades[0]]) && !in_array(img_url($imgs[0]), $shadeImg, true)) $shadeImg[$shades[0]] = img_url($imgs[0]);   // first colour = main photo
     $rs = db()->prepare('SELECT * FROM reviews WHERE product_id=? AND approved=1 ORDER BY id DESC LIMIT 30'); $rs->execute([$p['id']]); $reviews = $rs->fetchAll();
     [$ravg, $rn] = review_stats()[(int)$p['id']] ?? [0, 0];
     $out = (int)$p['stock'] <= 0;
@@ -832,7 +837,10 @@ case 'checkout':
       <label>Your name<input name="name" required autocomplete="name" placeholder="Full name"></label>
       <label>Mobile number<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX"></label>
       <div class="co-saved" id="coSaved" hidden><small>Your saved addresses</small><div></div></div>
-      <label>Full address<textarea name="address" required rows="3" placeholder="House, road, area, thana, district"></textarea></label>
+      <div class="co-2"><label>District · জেলা<input name="district" required list="llDist" autocomplete="address-level1" placeholder="e.g. Dhaka"></label>
+      <label>Thana / Upazila · থানা<input name="thana" required autocomplete="address-level2" placeholder="e.g. Mirpur"></label></div>
+      <datalist id="llDist"><?php foreach (LL_DISTRICTS as $d): ?><option value="<?= e($d) ?>"><?php endforeach; ?></datalist>
+      <label>Full address · পুরো ঠিকানা<textarea name="address" required rows="2" placeholder="House no, road no, area / village"></textarea></label>
       <fieldset class="area"><legend>Delivery area</legend>
         <label class="radio"><input type="radio" name="area" value="in" checked><span><b><?= e(S('delivery_in_label')) ?></b><small><?= money(S('delivery_in')) ?></small></span></label>
         <label class="radio"><input type="radio" name="area" value="out"><span><b><?= e(S('delivery_out_label')) ?></b><small><?= money(S('delivery_out')) ?></small></span></label>

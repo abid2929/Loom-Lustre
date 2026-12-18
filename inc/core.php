@@ -83,7 +83,7 @@ function db(): PDO {
     $pc = array_column($pdo->query('PRAGMA table_info(products)')->fetchAll(), 'name');
     if (!in_array('ext_id', $pc, true)) $pdo->exec("ALTER TABLE products ADD COLUMN ext_id TEXT DEFAULT ''");
     $oc = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');
-    foreach (['paid' => 'INTEGER DEFAULT 0', 'hist' => "TEXT DEFAULT '[]'", 'courier_json' => "TEXT DEFAULT ''", 'src' => "TEXT DEFAULT 'website'"] as $c => $t)
+    foreach (['paid' => 'INTEGER DEFAULT 0', 'hist' => "TEXT DEFAULT '[]'", 'courier_json' => "TEXT DEFAULT ''", 'src' => "TEXT DEFAULT 'website'", 'district' => "TEXT DEFAULT ''", 'thana' => "TEXT DEFAULT ''", 'addr' => "TEXT DEFAULT ''"] as $c => $t)
         if (!in_array($c, $oc, true)) $pdo->exec("ALTER TABLE orders ADD COLUMN $c $t");
     $pdo->exec("CREATE TABLE IF NOT EXISTS col_items (collection_id INTEGER, product_id INTEGER, PRIMARY KEY(collection_id, product_id));
         CREATE TABLE IF NOT EXISTS audit (t INTEGER, u TEXT, w TEXT);
@@ -560,3 +560,11 @@ function ll_home_order(): array {
 
 /* v2.0.15: one-time key setup file. If the zip carries data-free inc/ll-key-init.php, it saves the keys into settings once and deletes itself. Never committed to git. */
 if (is_file(__DIR__ . '/ll-key-init.php') && PHP_SAPI !== 'cli') { try { $LL_KEYS = []; include __DIR__ . '/ll-key-init.php'; foreach ($LL_KEYS as $k => $v) if (is_string($v) && $v !== '') set_setting($k, $v); @unlink(__DIR__ . '/ll-key-init.php'); } catch (Throwable $e) { } }
+
+/** v2.0.21: the 64 districts of Bangladesh (checkout + order edit). */
+const LL_DISTRICTS = ['Bagerhat','Bandarban','Barguna','Barishal','Bhola','Bogura','Brahmanbaria','Chandpur','Chapainawabganj','Chattogram','Chuadanga','Cox\'s Bazar','Cumilla','Dhaka','Dinajpur','Faridpur','Feni','Gaibandha','Gazipur','Gopalganj','Habiganj','Jamalpur','Jashore','Jhalokathi','Jhenaidah','Joypurhat','Khagrachhari','Khulna','Kishoreganj','Kurigram','Kushtia','Lakshmipur','Lalmonirhat','Madaripur','Magura','Manikganj','Meherpur','Moulvibazar','Munshiganj','Mymensingh','Naogaon','Narail','Narayanganj','Narsingdi','Natore','Netrokona','Nilphamari','Noakhali','Pabna','Panchagarh','Patuakhali','Pirojpur','Rajbari','Rajshahi','Rangamati','Rangpur','Satkhira','Shariatpur','Sherpur','Sirajganj','Sunamganj','Sylhet','Tangail','Thakurgaon'];
+/** Full address line for courier + invoice: "house/road, Thana, District". */
+function ll_full_addr(string $addr, string $thana, string $district): string {
+    $parts = [trim($addr)]; foreach ([$thana, $district] as $x) { $x = trim($x); if ($x !== '' && mb_stripos($addr, $x) === false) $parts[] = $x; }
+    return implode(', ', array_filter($parts, 'strlen'));
+}
