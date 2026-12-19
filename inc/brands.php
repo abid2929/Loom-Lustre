@@ -104,6 +104,12 @@ function ll_coupon_text(array $c): string {
     return $t;
 }
 
+/** v2.0.23: checkouts that were started (name + phone typed) but never placed. One row per phone number. */
+function ll_drafts_table(): void {
+    static $done = false; if ($done) return; $done = true;
+    db()->exec("CREATE TABLE IF NOT EXISTS drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT UNIQUE, name TEXT DEFAULT '', district TEXT DEFAULT '', thana TEXT DEFAULT '', address TEXT DEFAULT '', items TEXT DEFAULT '[]', value INTEGER DEFAULT 0, status TEXT DEFAULT 'new', ip TEXT DEFAULT '', created TEXT, updated TEXT)");
+}
+
 function ll_partners_table(): void {
     static $done = false; if ($done) return; $done = true;
     db()->exec("CREATE TABLE IF NOT EXISTS partners (id INTEGER PRIMARY KEY AUTOINCREMENT, brand TEXT, name TEXT, phone TEXT, email TEXT, city TEXT, cats TEXT, link TEXT, items TEXT, msg TEXT, status TEXT DEFAULT 'new', created TEXT)");

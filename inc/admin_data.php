@@ -60,7 +60,7 @@ function ll_get(string $c) {
     if ($c === 'reviews') {
         $out = [];
         foreach ($pdo->query('SELECT r.*, p.name pname FROM reviews r LEFT JOIN products p ON p.id=r.product_id ORDER BY r.approved ASC, r.id DESC') as $r)
-            $out[] = ['id' => (int)$r['id'], 'pid' => (int)$r['product_id'], 'name' => $r['name'], 'pet' => (string)($r['pname'] ?? ''), 'text' => $r['body'], 'stars' => (int)$r['rating'], 'on' => (int)$r['approved'], 'phone' => $r['phone'], 't' => strtotime((string)$r['created']) ?: 0];
+            $out[] = ['id' => (int)$r['id'], 'pid' => (int)$r['product_id'], 'name' => $r['name'], 'pet' => (string)($r['pname'] ?? ''), 'text' => $r['body'], 'stars' => (int)$r['rating'], 'on' => (int)$r['approved'], 'phone' => $r['phone'], 't' => strtotime((string)$r['created']) ?: 0, 'ph' => json_decode((string)($r['photos'] ?? '[]'), true) ?: []];
         return $out;
     }
     if ($c === 'banners') return ll_banners();

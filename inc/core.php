@@ -76,6 +76,7 @@ function db(): PDO {
     // v1.1: flash sale flag, payment method + courier fields on orders
     $pc = array_column($pdo->query('PRAGMA table_info(products)')->fetchAll(), 'name');
     if (!in_array('flash_sale', $pc, true)) $pdo->exec('ALTER TABLE products ADD COLUMN flash_sale INTEGER DEFAULT 0');
+    if (!in_array('photos', array_column($pdo->query('PRAGMA table_info(reviews)')->fetchAll(), 'name'), true)) $pdo->exec("ALTER TABLE reviews ADD COLUMN photos TEXT DEFAULT '[]'");   // v2.0.23 review photos
     $oc = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');
     foreach (['payment' => "TEXT DEFAULT 'cod'", 'trx_id' => "TEXT DEFAULT ''", 'courier' => "TEXT DEFAULT ''", 'tracking' => "TEXT DEFAULT ''"] as $c => $t)
         if (!in_array($c, $oc, true)) $pdo->exec("ALTER TABLE orders ADD COLUMN $c $t");
@@ -388,6 +389,11 @@ function capi_event(string $name, string $eventId, array $custom = [], array $us
     $ud = ['client_ip_address' => client_ip(), 'client_user_agent' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300)];
     if (!empty($user['phone'])) $ud['ph'] = [hash('sha256', '880' . substr(norm_phone($user['phone']), 1))];
     if (!empty($user['name'])) $ud['fn'] = [hash('sha256', mb_strtolower(trim(explode(' ', $user['name'])[0])))];
+    // v2.0.23: more match keys = Meta finds more of the buyers who saw the ad (better ad results)
+    if (!empty($user['name']) && count($nm = preg_split('~\s+~u', trim($user['name']))) > 1) $ud['ln'] = [hash('sha256', mb_strtolower(end($nm)))];
+    if (!empty($user['phone'])) $ud['external_id'] = [hash('sha256', norm_phone($user['phone']))];
+    if (!empty($user['city'])) $ud['ct'] = [hash('sha256', preg_replace('~[^a-z]~', '', strtolower($user['city'])))];
+    $ud['country'] = [hash('sha256', 'bd')];
     foreach (['fbp' => '_fbp', 'fbc' => '_fbc'] as $k => $c) if (!empty($_COOKIE[$c])) $ud[$k] = $_COOKIE[$c];
     $ev = ['event_name' => $name, 'event_time' => time(), 'event_id' => $eventId, 'action_source' => 'website', 'event_source_url' => (string)($_SERVER['HTTP_REFERER'] ?? ''), 'user_data' => $ud, 'custom_data' => $custom];
     $body = ['data' => [$ev]];
@@ -462,7 +468,7 @@ function ll_img_filter(string $html): string {
             $set = $pw(360) . ' 360w, ' . $pw(600) . ' 600w, ' . $pw(1000) . ' 1000w';
             if (preg_match('~\ssizes="~', $tag)) return preg_replace('~^<img\b~i', '<img srcset="' . $set . '"', $tag);
             $lazy = stripos($tag, 'loading="lazy"') !== false;
-            return preg_replace('~^<img\b~i', '<img srcset="' . $set . '" sizes="' . ($lazy ? 'auto, ' : '') . '(max-width:860px) 50vw, 25vw"', $tag);
+            return preg_replace('~^<img\b~i', '<img srcset="' . $set . '" sizes="' . ($lazy ? 'auto, ' : '') . ($w <= 400 ? $w . 'px' : '(max-width:860px) 50vw, 25vw') . '"', $tag);
         }
         if (strpos($src, $base) !== 0 || !preg_match('~^(.*?)(-s|-t|-x)?\.(webp|jpe?g|png)$~i', substr($src, strlen($base)), $p)) return $tag;
         [$all, $stem, $suf, $ext] = $p;

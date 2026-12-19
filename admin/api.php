@@ -174,34 +174,52 @@ if ($a === 'import_csv') {   // bulk add / update products from a spreadsheet (C
   $pdo->commit();
   out(['ok' => 1, 'added' => $add, 'updated' => $upd, 'skipped' => $skip, 'new_cats' => array_values(array_unique($newCats))]);
 }
+if ($a === 'drafts') {   // v2.0.23: unfinished checkouts (customer typed name + phone but did not order)
+  need('orders'); ll_drafts_table(); $pdo->exec("DELETE FROM drafts WHERE updated < '" . date('Y-m-d H:i:s', time() - 30 * 86400) . "'");
+  $L = $pdo->query('SELECT * FROM drafts ORDER BY updated DESC LIMIT 500')->fetchAll();
+  $op = $pdo->prepare('SELECT code, created FROM orders WHERE phone=? ORDER BY id DESC LIMIT 1');
+  foreach ($L as &$d) { $d['items'] = json_decode((string)$d['items'], true) ?: []; $d['ts'] = strtotime((string)$d['updated']) ?: time(); $op->execute([$d['phone']]); $d['last_order'] = $op->fetch() ?: null; } unset($d);
+  out(['data' => $L]);
+}
+if ($a === 'draft_set') { need('orders'); ll_drafts_table(); $b = body(); $id = (int)($b['id'] ?? 0); if (!empty($b['del'])) $pdo->prepare('DELETE FROM drafts WHERE id=?')->execute([$id]); else $pdo->prepare('UPDATE drafts SET status=? WHERE id=?')->execute([in_array($b['status'] ?? '', ['new', 'called', 'done'], true) ? $b['status'] : 'new', $id]); out(['ok' => 1]); }
 if ($a === 'partners') { need('customers'); ll_partners_table(); out(['data' => $pdo->query('SELECT * FROM partners ORDER BY id DESC LIMIT 500')->fetchAll()]); }
 if ($a === 'partner_set') { need('customers'); ll_partners_table(); $b = body(); $id = (int)($b['id'] ?? 0); if (!empty($b['del'])) $pdo->prepare('DELETE FROM partners WHERE id=?')->execute([$id]); else $pdo->prepare('UPDATE partners SET status=? WHERE id=?')->execute([in_array($b['status'] ?? '', ['new', 'talking', 'approved', 'rejected'], true) ? $b['status'] : 'new', $id]); out(['ok' => 1]); }
 
-if ($a === 'pull') {   // copy online product photos to this server
-  need('products'); @set_time_limit(300);
-  $ok = 0; $fail = 0; $have = 0; $dir = LL_ROOT . '/uploads'; if (!is_dir($dir)) mkdir($dir, 0755, true);
-  foreach ($pdo->query('SELECT id, images, image_tags FROM products')->fetchAll() as $p) {
+if ($a === 'pull') {   // copy online product photos to this server. v2.0.23: in small rounds (about 20 s each) so cheap hosting never times out
+  need('products'); @set_time_limit(120); ignore_user_abort(true);
+  $t0 = microtime(true); $ok = 0; $fail = 0; $dir = LL_ROOT . '/uploads'; if (!is_dir($dir)) mkdir($dir, 0755, true);
+  $bad = json_decode(S('pull_bad') ?: '[]', true) ?: [];   // photos that failed before: skip, so the rounds can finish
+  $rows = $pdo->query("SELECT id, images, image_tags FROM products WHERE images LIKE '%https://%' ORDER BY active DESC, id")->fetchAll();
+  foreach ($rows as $p) {
+    if (microtime(true) - $t0 > 20) break;
     $imgs = json_decode((string)$p['images'], true) ?: []; $tags = json_decode((string)$p['image_tags'], true) ?: []; $changed = false;
     foreach ($imgs as $n => $u) {
-      if (!preg_match('~^https://~', $u)) { $have++; continue; }
-      [$code, $bin] = http_call('GET', $u, ['User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36'], null, 25);
+      if (!preg_match('~^https://~', $u) || isset($bad[md5($u)])) continue;
+      if (microtime(true) - $t0 > 20) break;
+      $get = str_contains($u, 'images.pexels.com') ? preg_replace('~([?&])w=\d+~', '${1}w=1200', str_replace('&h=875&fit=crop', '', $u)) : $u;   // whole photo, not the centre crop
+      [$code, $bin] = http_call('GET', $get, ['User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36'], null, 25);
       $info = ($code === 200 && strlen($bin) > 1000 && strlen($bin) < 8000000) ? @getimagesizefromstring($bin) : false;
       $ext = $info ? ([IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp', IMAGETYPE_GIF => 'gif'][$info[2]] ?? null) : null;
-      if (!$ext) { $fail++; continue; }
+      if (!$ext && ($code === 0 || $code === 429 || $code >= 500)) break 2;   // photo site busy: stop this round, try again next round
+      if (!$ext) { $fail++; $bad[md5($u)] = 1; continue; }
       $name = 'web-' . $p['id'] . '-' . substr(md5($u), 0, 8) . '.' . $ext; file_put_contents("$dir/$name", $bin);
       $rel = $ext === 'gif' ? "uploads/$name" : ll_make_sizes("uploads/$name");
+      if ($rel !== "uploads/$name" && is_file("$dir/$name") && is_file(LL_ROOT . '/' . $rel)) @unlink("$dir/$name");   // keep only the webp copies
       if (isset($tags[$u])) { $tags[$rel] = $tags[$u]; unset($tags[$u]); }
       $imgs[$n] = $rel; $changed = true; $ok++;
     }
     if ($changed) $pdo->prepare('UPDATE products SET images=?, image_tags=? WHERE id=?')->execute([json_encode(array_values($imgs), JSON_UNESCAPED_SLASHES), json_encode((object)$tags, JSON_UNESCAPED_SLASHES), $p['id']]);
   }
-  $fast = 0;   // older uploads (banners, categories, products): add the small phone/card copies once
-  foreach (glob("$dir/*.{jpg,jpeg,png,webp}", GLOB_BRACE) ?: [] as $fp) {
+  set_setting('pull_bad', json_encode($bad));
+  $left = 0; foreach ($pdo->query("SELECT images FROM products WHERE images LIKE '%https://%'") as $r) foreach (json_decode((string)$r['images'], true) ?: [] as $u) if (preg_match('~^https://~', $u) && !isset($bad[md5($u)])) $left++;
+  $fast = 0;
+  if ($left === 0) foreach (glob("$dir/*.{jpg,jpeg,png,webp}", GLOB_BRACE) ?: [] as $fp) {   // older uploads: add the small phone/card copies once
+    if (microtime(true) - $t0 > 25) break;
     $rel = 'uploads/' . basename($fp);
     if (preg_match('~-(s|t|x)\.webp$~', $rel) || is_file(LL_ROOT . '/' . preg_replace('~\.\w+$~', '-t.webp', $rel))) continue;
     if (@getimagesize($fp)[0] > 360) { ll_make_sizes($rel, true); $fast++; }
   }
-  out(['ok' => 1, 'new' => $ok, 'have' => $have, 'fail' => $fail, 'fast' => $fast]);
+  out(['ok' => 1, 'new' => $ok, 'left' => $left, 'fail' => count($bad), 'fast' => $fast]);
 }
 
 const STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];

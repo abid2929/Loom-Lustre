@@ -2193,3 +2193,25 @@ body.lxm .pbn-auto .o1{background:radial-gradient(circle,rgba(255,255,255,.10),r
 
 /* v2.0.22 PageSpeed: footer links tall enough to tap (PC is scaled 75-88%, so 32px stays >= 24px) */
 @media (min-width:861px){.ftr-grid a{padding:0;min-height:32px;display:flex;align-items:center}}
+
+/* v2.0.23 review photos */
+.rv-ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rv-ph img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#eee);display:block}
+.rv-up{margin:4px 0 12px}.rv-add{display:inline-flex;align-items:center;gap:6px;border:1px dashed #cdbfba;border-radius:10px;padding:10px 14px;cursor:pointer;font-size:14px;background:#fff}.rv-add small{color:#6a5d58}
+.rv-prev{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rv-prev span{position:relative}.rv-prev img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.rv-prev button{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;background:#111;color:#fff;font-size:15px;line-height:1;cursor:pointer}
+body.lxm .rv-add{background:transparent;border-color:#4a4244;color:#fff}body.lxm .rv-add small{color:#c9bdb9}
+
+/* v2.0.23 premium polish: soft rounded photos, calm hover zoom, lifted brand tiles (Fashion + Luxe) */
+.nk-spot-p,.nk-sty,.nk-picks a,.card .card-img,.look .cat img{border-radius:12px}
+.nk-spot-p img,.nk-picks a img,.card .card-img img{transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .9s ease}
+@media (hover:hover){
+  .nk-spot a:hover .nk-spot-p img,.nk-picks a:hover img{transform:scale(1.045)}
+  .nk-spot a:hover .nk-spot-p,.nk-picks a:hover{box-shadow:0 14px 30px -18px rgba(40,20,20,.45)}
+  .nk-bw a:hover{transform:translateY(-3px);box-shadow:0 12px 26px -16px rgba(40,20,20,.35);border-color:var(--brand)}
+  .nk-circ a:hover span{box-shadow:0 0 0 3px #fff,0 0 0 4px var(--brand)}
+}
+.nk-spot-p,.nk-picks a{transition:box-shadow .35s ease}
+.nk-bw a{border-radius:12px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.nk-spot a>b{display:block;margin-top:2px;font-weight:600;letter-spacing:.01em}
+.nk-h{letter-spacing:.005em}
+.nk-circ span{transition:box-shadow .25s ease}

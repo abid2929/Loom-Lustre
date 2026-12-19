@@ -63,6 +63,24 @@ if ($page === 'api') {
         if ($off <= 0) json_out(['ok' => false, 'error' => 'Add items worth ' . money((int)$c['min']) . ' or more to use this code.']);
         json_out(['ok' => true, 'code' => strtoupper($c['code']), 'off' => $off, 'text' => ll_coupon_text($c)]);
     }
+    if ($a === 'draft' && $_SERVER['REQUEST_METHOD'] === 'POST') {   // v2.0.23: unfinished checkout, so the shop can call
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        $phone = norm_phone((string)($in['phone'] ?? ''));
+        if (!empty($in['website']) || !preg_match('/^01[3-9]\d{8}$/', $phone) || !rate_ok('draft', 40, 3600)) json_out(['ok' => false]);
+        $items = []; $val = 0; $st = db()->prepare('SELECT id, name, price FROM products WHERE id=? AND active=1');
+        foreach (array_slice((array)($in['items'] ?? []), 0, 40) as $it) {
+            $st->execute([(int)($it['id'] ?? 0)]); $p = $st->fetch(); if (!$p) continue;
+            $q = max(1, min(20, (int)($it['qty'] ?? 1))); $val += $q * (int)$p['price'];
+            $items[] = ['id' => (int)$p['id'], 'name' => $p['name'], 'qty' => $q, 'price' => (int)$p['price'], 'shade' => trim(mb_substr((string)($it['shade'] ?? ''), 0, 40))];
+        }
+        if (!$items) json_out(['ok' => false]);
+        ll_drafts_table(); $now = date('Y-m-d H:i:s'); $c = fn($k, $n) => trim(mb_substr((string)($in[$k] ?? ''), 0, $n));
+        db()->prepare("INSERT INTO drafts(phone,name,district,thana,address,items,value,status,ip,created,updated) VALUES(?,?,?,?,?,?,?,'new',?,?,?)
+            ON CONFLICT(phone) DO UPDATE SET name=excluded.name, district=excluded.district, thana=excluded.thana, address=excluded.address, items=excluded.items, value=excluded.value, ip=excluded.ip, updated=excluded.updated,
+            status=CASE WHEN drafts.status='done' THEN 'new' ELSE drafts.status END")
+            ->execute([$phone, $c('name', 80), $c('district', 40), $c('thana', 60), $c('address', 300), json_encode($items, JSON_UNESCAPED_UNICODE), $val, client_ip(), $now, $now]);
+        json_out(['ok' => true]);
+    }
     if ($a === 'order' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
         if (!empty($in['website'])) json_out(['ok' => false, 'error' => 'Spam'], 400); // honeypot
@@ -123,7 +141,12 @@ if ($page === 'api') {
             @mail($em, 'Your order ' . $code . ' - ' . S('shop_name'), $body, 'Content-Type: text/plain; charset=UTF-8' . (S('notify_email') !== '' ? "\r\nReply-To: " . S('notify_email') : ''));
         }
         $eid = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($in['event_id'] ?? '')) ?: 'order-' . $code;
-        capi_event('Purchase', $eid, ['currency' => 'BDT', 'value' => $sub - $disc + $del, 'content_ids' => array_map(fn($i) => (string)$i['id'], $items), 'content_type' => 'product', 'num_items' => array_sum(array_column($items, 'qty'))], ['phone' => $phone, 'name' => $name]);
+        // v2.0.23: tell Meta AFTER the customer already has the answer (no waiting on the order button)
+        register_shutdown_function(function () use ($eid, $sub, $disc, $del, $items, $phone, $name, $district) {
+            if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request(); elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+            capi_event('Purchase', $eid, ['currency' => 'BDT', 'value' => $sub - $disc + $del, 'content_ids' => array_map(fn($i) => (string)$i['id'], $items), 'content_type' => 'product', 'num_items' => array_sum(array_column($items, 'qty'))], ['phone' => $phone, 'name' => $name, 'city' => $district]);
+        });
+        try { ll_drafts_table(); db()->prepare('DELETE FROM drafts WHERE phone=?')->execute([$phone]); } catch (Throwable $e) {}
         $ourl = url('order/' . $code) . '?ph=' . substr($phone, -4);
         if ($pay === 'online') { $os = db()->prepare('SELECT * FROM orders WHERE code=?'); $os->execute([$code]); $gw = ll_ssl_start($os->fetch()); json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => $gw ?: $ourl . '&pay=fail', 'gateway' => $gw !== '']); }
         json_out(['ok' => true, 'value' => $sub - $disc + $del, 'code' => $code, 'url' => $ourl]);
@@ -136,7 +159,17 @@ if ($page === 'api') {
         $rating = max(1, min(5, (int)($in['rating'] ?? 5))); $phone = norm_phone((string)($in['phone'] ?? ''));
         $ok = db()->prepare('SELECT id FROM products WHERE id=? AND active=1'); $ok->execute([$pid]);
         if (!$ok->fetch() || $name === '' || mb_strlen($body) < 5) json_out(['ok' => false, 'error' => 'Please write your name and a few words.'], 422);
-        db()->prepare('INSERT INTO reviews(product_id,name,phone,rating,body,approved,ip,created) VALUES(?,?,?,?,?,0,?,?)')->execute([$pid, $name, $phone, $rating, $body, client_ip(), date('Y-m-d H:i:s')]);
+        // v2.0.23: up to 3 customer photos (the browser already shrank them to JPEG <= 1200px)
+        $ph = []; $rd = LL_ROOT . '/uploads/rv'; $tag = date('ymdHis') . '-' . bin2hex(random_bytes(3));
+        foreach (array_slice((array)($in['photos'] ?? []), 0, 3) as $n => $d) {
+            if (!is_string($d) || strlen($d) > 3000000 || !preg_match('~^data:image/(jpeg|png|webp);base64,~', $d)) continue;
+            $bin = base64_decode(substr($d, strpos($d, ',') + 1), true); $inf = $bin ? @getimagesizefromstring($bin) : false;
+            if (!$inf || !in_array($inf[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $inf[0] < 80) continue;
+            if (!is_dir($rd)) @mkdir($rd, 0755, true);
+            $f = "uploads/rv/$tag-$n." . [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$inf[2]];
+            if (@file_put_contents(LL_ROOT . "/$f", $bin)) $ph[] = ll_make_sizes($f);
+        }
+        db()->prepare('INSERT INTO reviews(product_id,name,phone,rating,body,approved,ip,created,photos) VALUES(?,?,?,?,?,0,?,?,?)')->execute([$pid, $name, $phone, $rating, $body, client_ip(), date('Y-m-d H:i:s'), json_encode($ph, JSON_UNESCAPED_SLASHES)]);
         json_out(['ok' => true]);
     }
     json_out(['error' => 'Not found'], 404);
@@ -163,6 +196,31 @@ if ($route === 'sitemap.xml') {
     foreach (db()->query('SELECT slug FROM collections WHERE active=1') as $c) echo $u('collection/' . $c['slug'], '', '', '0.7');
     foreach (db()->query('SELECT * FROM products WHERE active=1') as $pr) echo $u('p/' . $pr['slug'], (string)($pr['updated'] ?? $pr['created'] ?? ''), img_url(p_image($pr)), '0.8');
     echo '</urlset>';
+    exit;
+}
+
+/* ---------- v2.0.23: product feed for Facebook / Instagram catalogue (and Google Merchant) ---------- */
+if ($route === 'feed.xml') {
+    header('Content-Type: application/xml; charset=utf-8'); header('Cache-Control: max-age=3600');
+    $cn = []; foreach (db()->query('SELECT id, name FROM categories') as $c) $cn[(int)$c['id']] = $c['name'];
+    $abs = fn(string $u) => preg_match('~^https?://~', $u) ? $u : site_origin() . $u;
+    $tx = fn(string $t, int $n) => e(mb_substr(trim(preg_replace('~\s+~u', ' ', html_entity_decode(strip_tags($t)))), 0, $n));
+    echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>' . "\n";
+    echo '<title>' . e(S('shop_name')) . '</title><link>' . e(abs_url('')) . '</link><description>' . e(S('shop_name')) . " products</description>\n";
+    foreach (db()->query('SELECT * FROM products WHERE active=1 AND price>0 ORDER BY id') as $p) {
+        $imgs = p_images($p); if (!$imgs) continue;
+        $reg = $p['old_price'] > $p['price'] ? (int)$p['old_price'] : (int)$p['price'];
+        $desc = $p['short'] ?: $p['description'] ?: $p['name'];
+        echo '<item><g:id>' . (int)$p['id'] . '</g:id><g:title>' . $tx($p['name'], 150) . '</g:title><g:description>' . $tx($desc, 4900) . '</g:description>'
+            . '<g:link>' . e(abs_url('p/' . $p['slug'])) . '</g:link><g:image_link>' . e($abs(img_url($imgs[0]))) . '</g:image_link>';
+        foreach (array_slice($imgs, 1, 9) as $im) echo '<g:additional_image_link>' . e($abs(img_url($im))) . '</g:additional_image_link>';
+        echo '<g:availability>' . ((int)$p['stock'] > 0 ? 'in stock' : 'out of stock') . '</g:availability><g:condition>new</g:condition>'
+            . '<g:price>' . $reg . '.00 BDT</g:price>' . ($reg > (int)$p['price'] ? '<g:sale_price>' . (int)$p['price'] . '.00 BDT</g:sale_price>' : '')
+            . '<g:brand>' . $tx($p['brand'] ?: S('shop_name'), 100) . '</g:brand>'
+            . (isset($cn[(int)$p['category_id']]) ? '<g:product_type>' . $tx($cn[(int)$p['category_id']], 200) . '</g:product_type>' : '')
+            . "</item>\n";
+    }
+    echo '</channel></rss>';
     exit;
 }
 
@@ -760,7 +818,7 @@ case 'p':
     <div class="rv-in">
       <div class="rv-list">
         <?php foreach ($reviews as $r): ?>
-        <article class="rv"><div class="rv-t"><span class="av"><?= e(mb_strtoupper(mb_substr($r['name'], 0, 1))) ?></span><div><b><?= e($r['name']) ?></b><span class="stars"><?= str_repeat('★', (int)$r['rating']) ?><i><?= str_repeat('★', 5 - (int)$r['rating']) ?></i></span></div><time><?= date('d M Y', strtotime($r['created'])) ?></time></div><p><?= nl2br(e($r['body'])) ?></p></article>
+        <article class="rv"><div class="rv-t"><span class="av"><?= e(mb_strtoupper(mb_substr($r['name'], 0, 1))) ?></span><div><b><?= e($r['name']) ?></b><span class="stars"><?= str_repeat('★', (int)$r['rating']) ?><i><?= str_repeat('★', 5 - (int)$r['rating']) ?></i></span></div><time><?= date('d M Y', strtotime($r['created'])) ?></time></div><p><?= nl2br(e($r['body'])) ?></p><?php $rp = json_decode((string)($r['photos'] ?? '[]'), true) ?: []; if ($rp): ?><div class="rv-ph"><?php foreach ($rp as $im): $t = preg_replace('~\.webp$~', '-t.webp', $im); ?><a href="<?= url($im) ?>" target="_blank" rel="noopener"><img src="<?= url(is_file(LL_ROOT . '/' . $t) ? $t : $im) ?>" alt="Customer photo" width="84" height="84" loading="lazy" decoding="async"></a><?php endforeach; ?></div><?php endif; ?></article>
         <?php endforeach; if (!$reviews): ?><p class="muted">No reviews yet. Bought this? Tell others what you think.</p><?php endif; ?>
       </div>
       <form class="rv-form" id="rvForm" data-pid="<?= (int)$p['id'] ?>">
@@ -769,6 +827,7 @@ case 'p':
         <label>Your name<input name="name" required maxlength="60"></label>
         <label>Mobile (not shown)<input name="phone" inputmode="tel" placeholder="01XXXXXXXXX"></label>
         <label>Your review<textarea name="body" required rows="3" maxlength="1000" placeholder="How was the colour, smell or feel?"></textarea></label>
+        <div class="rv-up"><label class="rv-add"><input type="file" name="photos" accept="image/*" multiple hidden><span>📷 Add photos <small>(up to 3)</small></span></label><div class="rv-prev"></div></div>
         <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <p class="err" role="alert" hidden></p>
         <button class="btn block">Send review</button>

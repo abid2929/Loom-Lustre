@@ -523,6 +523,19 @@
       if (!f.address.value || hit >= 0) pickA(m.addr[Math.max(0, hit)], $$('button', sv)[Math.max(0, hit)]);
       if (!f['name'].value) f['name'].value = m.name || (m.addr[0] || {}).name || '';
     }).catch(function () {});
+    /* v2.0.23: save an unfinished checkout (name + valid phone) so the shop can call if the order is not placed */
+    var dT = 0, dLast = '', placed = false;
+    var draft = function (beacon) {
+      if (LL.demo || placed || !data || !data.c.length) return; var f = co.elements;
+      var ph = f.phone.value.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '').replace(/^880/, '0');
+      if (!/^01[3-9]\d{8}$/.test(ph)) return;
+      var b = JSON.stringify({ phone: ph, name: f.name.value, district: f.district ? f.district.value : '', thana: f.thana ? f.thana.value : '', address: f.address.value, website: f.website ? f.website.value : '', items: data.c });
+      if (b === dLast) return; dLast = b;
+      if (beacon && navigator.sendBeacon) navigator.sendBeacon(B + 'api/draft', new Blob([b], { type: 'application/json' }));
+      else fetch(B + 'api/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b, keepalive: true }).catch(function () {});
+    };
+    co.addEventListener('input', function () { clearTimeout(dT); dT = setTimeout(draft, 2500); });
+    addEventListener('pagehide', function () { draft(true); });
     co.addEventListener('submit', function (e) {
       e.preventDefault();
       var er = $('#coErr'), btn = $('#coBtn'), f = co.elements, bad = [];
@@ -539,6 +552,7 @@
       if (!data || !data.c.length) return;
       var body = { coupon: cpOk ? cpOk.code : '', name: f.name.value, phone: phone, address: f.address.value, district: f.district ? f.district.value : '', thana: f.thana ? f.thana.value : '', area: (co.querySelector('[name=area]:checked') || {}).value, note: f.note.value, website: f.website.value, items: data.c, payment: pay, trx: f.trx ? f.trx.value : '', event_id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
       save('ll_me', { name: body.name, phone: phone, address: body.address, district: body.district, thana: body.thana, area: body.area });
+      placed = true; clearTimeout(dT);
       btn.disabled = true; btn.textContent = 'Placing your order...';
       if (LL.demo) { // GitHub Pages preview: no server, so show a sample confirmation
         var code = 'LL' + Date.now().toString().slice(-8);
@@ -570,10 +584,24 @@
 
   /* ---------- product review form ---------- */
   var rv = $('#rvForm');
+  /* v2.0.23: customer photos with the review: shrink in the browser (max 1200px JPEG), show small previews */
+  var rvPh = [];
+  if (rv && rv.elements.photos) rv.elements.photos.addEventListener('change', function () {
+    var fs = [].slice.call(this.files || []).slice(0, 3 - rvPh.length), box = $('.rv-prev', rv);
+    fs.forEach(function (f) {
+      if (!/^image\//.test(f.type)) return; var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { var k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        if (rvPh.length >= 3) return; var d = c.toDataURL('image/jpeg', 0.82); rvPh.push(d);
+        var t = document.createElement('span'); t.innerHTML = '<img alt="" src="' + d + '"><button type="button" aria-label="Remove photo">×</button>'; box.appendChild(t);
+        t.querySelector('button').onclick = function () { rvPh.splice(rvPh.indexOf(d), 1); t.remove(); }; };
+      im.src = u;
+    });
+    this.value = '';
+  });
   if (rv) rv.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = rv.elements, er = $('.err', rv), btn = $('button', rv);
-    var body = { product: rv.getAttribute('data-pid'), name: f.name.value.trim(), phone: f.phone.value, body: f.body.value.trim(), rating: (rv.querySelector('[name=rating]:checked') || {}).value || 5, website: f.website.value };
+    var body = { product: rv.getAttribute('data-pid'), name: f.name.value.trim(), phone: f.phone.value, body: f.body.value.trim(), rating: (rv.querySelector('[name=rating]:checked') || {}).value || 5, website: f.website.value, photos: rvPh };
     if (!body.name || body.body.length < 5) { er.textContent = 'Please write your name and a few words.'; er.hidden = false; return; }
     var done = function () { rv.innerHTML = '<div class="done-box sm"><h3>Thank you, ' + esc(body.name) + '!</h3><p>Your review will show here after the shop checks it.</p></div>'; };
     if (LL.demo) { done(); return; }

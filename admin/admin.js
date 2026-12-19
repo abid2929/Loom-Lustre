@@ -100,6 +100,8 @@ const Mock = {
     if (a === "user_del") { this.set("users", this.get("users", []).filter(x => x.u !== b.u)); return { ok: 1 } }
     if (a === "pass") return { ok: 1 };
     if (a === "pull") return { ok: 1, new: 0, have: 0, fail: 0 };
+    if (a === "drafts") return { data: [] };
+    if (a === "draft_set") return { ok: 1 };
     if (a === "ai") return { error: "nokey" };
     if (a === "logout") { localStorage.removeItem(Mock.key("orders")); return { ok: 1 } }
     return { error: "Not available in demo" };
@@ -128,7 +130,7 @@ function can(p) { if (!ME) return false; if (ME.role === "super") return true; c
 
 /* ---------- navigation ---------- */
 const NAV = [
-  ["dashboard", "Dashboard", "dash", "dashboard", "ড্যাশবোর্ড"], ["orders", "Orders", "cart", "orders", "অর্ডার"], ["products", "Products", "box", "products", "প্রোডাক্ট"], ["inventory", "Stock", "stock", "inventory", "স্টক"],
+  ["dashboard", "Dashboard", "dash", "dashboard", "ড্যাশবোর্ড"], ["orders", "Orders", "cart", "orders", "অর্ডার"], ["incomplete", "Incomplete orders", "phone", "orders", "অসম্পূর্ণ অর্ডার"], ["products", "Products", "box", "products", "প্রোডাক্ট"], ["inventory", "Stock", "stock", "inventory", "স্টক"],
   ["categories", "Categories", "layers", "categories", "ক্যাটাগরি"], ["collections", "Collections", "book", "collections", "কালেকশন"], ["banners", "Banners", "image", "banners", "ব্যানার"], ["coupons", "Coupons", "tag", "banners", "কুপন"], ["cms", "Homepage", "cms", "cms", "হোমপেজ"],
   ["courier", "Courier", "truck", "courier", "কুরিয়ার"], ["customers", "Customers", "users", "customers", "কাস্টমার"], ["sellers", "Sellers", "store", "customers", "সেলার আবেদন"], ["reviews", "Reviews", "star", "reviews", "রিভিউ"], ["reports", "Reports", "chart", "reports", "রিপোর্ট"], ["backup", "Backup", "bk", "backup", "ব্যাকআপ"], ["lock", "Site lock", "lock", "lock", "সাইট লক"]
 ];
@@ -159,7 +161,7 @@ async function route() {
   const [p, a, b] = (location.hash.slice(1) || "dashboard").split("/");
   drawNav(); window.scrollTo(0, 0); if (typeof stPaint === "function") stPaint();
   const V = document.createElement("div"); V.className = "vw"; $("#view").replaceChildren(V); V.innerHTML = '<div class="empty">Loading…</div>';
-  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, coupons: Coupons, sellers: Sellers, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
+  const map = { dashboard: Dash, products: Products, product: ProductEdit, categories: Categories, collections: Collections, inventory: Inventory, orders: Orders, incomplete: Incomplete, courier: Courier, customers: Customers, reviews: Reviews, banners: Banners, coupons: Coupons, sellers: Sellers, cms: CMS, reports: Reports, admins: Admins, settings: Settings, backup: Backup, lock: SiteLock };
   const fn = map[p] || Dash; try { await fn(V, a, b) } catch (e) { console.error(e); V.innerHTML = `<div class="card card-b">Something went wrong: ${esc(e.message)}</div>` }
 }
 function title(t) { $("#pageTitle").textContent = t; document.title = t + " · Loom & Lustre Admin" }
