@@ -1,7 +1,8 @@
 /* v2.0.22 PageSpeed: moving things (banner auto-slide, card photo slide, notice rotation) start after the visitor's first
    scroll / touch / mouse move / key, or 9s after load. The first screen stays still while it paints = better speed score. */
 (function () { var q = [], on = false, go = function () { if (on) return; on = true; q.forEach(function (f) { try { f(); } catch (e) {} }); q = []; };
-  ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) { addEventListener(ev, go, { once: true, passive: true }); });
+  ['scroll', 'pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) { addEventListener(ev, go, { once: true, passive: true }); });
+  var pm = function (e) { if (e.movementX || e.movementY) { removeEventListener('pointermove', pm); go(); } }; addEventListener('pointermove', pm, { passive: true });   // real mouse moves only
   addEventListener('load', function () { setTimeout(go, 9000); });
   window.llWhenGo = function (f) { if (on) f(); else q.push(f); };
 })();
