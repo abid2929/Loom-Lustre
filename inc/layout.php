@@ -94,9 +94,10 @@ function page_head(string $title, string $desc = '', string $image = '', string 
 <link rel="icon" href="<?= url('assets/img/icon-192.png') ?>?v=3" sizes="192x192">
 <link rel="apple-touch-icon" href="<?= url('assets/img/apple-touch-icon.png') ?>?v=3">
 <link rel="manifest" href="<?= url('assets/site.webmanifest') ?>">
-<?php if (!empty($GLOBALS['ll_preload'])): [$pa, $pb] = $GLOBALS['ll_preload']; ?><link rel="preload" as="image" href="<?= e($pa) ?>"<?php if ($pb !== $pa): ?> imagesrcset="<?= e($pa) ?> 900w, <?= e($pb) ?> 2000w" imagesizes="(max-width:860px) 75vw, 100vw"<?php endif; ?> fetchpriority="high">
+<?php if (!empty($GLOBALS['ll_preload'])): [$pa, $pb] = $GLOBALS['ll_preload']; ?><link rel="preload" as="image" href="<?= e($pa) ?>"<?php if ($pb !== $pa): ?> imagesrcset="<?= e($pa) ?> 900w, <?= e($pb) ?> 2000w" imagesizes="60vw"<?php endif; ?> fetchpriority="high">
 <?php endif; ?><link rel="preload" href="<?= url('assets/fonts/jost-n.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= url('assets/fonts/cormorant-garamond-n.woff2') ?>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= url('assets/fonts/great-vibes-n.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= url('assets/css/site.css') ?>?v=<?= $cssv ?>">
 <?php if (S('pixel_id') !== ''): ?>
 <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','<?= e(S('pixel_id')) ?>');fbq('track','PageView');</script>
@@ -162,7 +163,7 @@ function site_header(): void {
       <div class="nk-acc only-d"><a class="icon-btn" href="<?= url('login') ?>" aria-label="Account"><?= icon('user') ?><span>Account</span></a>
         <div class="nk-acc-p"><b>Welcome</b><small>To see your orders and wishlist</small><a class="btn" href="<?= url('login') ?>" data-acc-btn>Login / Signup Now <?= icon('chev', 14) ?></a><hr><a href="<?= url('track') ?>"><?= icon('bag', 17) ?>Orders</a><a href="<?= url('wishlist') ?>"><?= icon('heart', 17) ?>Wishlist</a><a href="<?= wa_on() ? e(wa_link('Hi ' . S('shop_name') . ', I need help.')) . '" target="_blank" rel="noopener' : url('contact') ?>"><?= icon('phone', 17) ?>Help</a></div></div>
       <a class="icon-btn" href="<?= url('wishlist') ?>" aria-label="Wishlist"><?= icon('heart') ?><span class="only-d">Wishlist</span><i class="cnt" data-wish-count hidden>0</i></a>
-      <a class="icon-btn" href="<?= url('cart') ?>" data-bag aria-label="Shopping bag"><?= icon('bag') ?><span class="only-d">Cart</span><i class="cnt" data-cart-count hidden>0</i></a>
+      <a class="icon-btn" href="<?= url('cart') ?>" data-bag aria-label="Cart"><?= icon('bag') ?><span class="only-d">Cart</span><i class="cnt" data-cart-count hidden>0</i></a>
     </nav>
   </div>
   <?= ll_lux() ? '' : nk_subnav(nk_cur_dept($a)) ?>
@@ -297,6 +298,7 @@ function img_tag(string $path, string $alt, string $sizes, bool $lazy = true, st
     $tw = $t !== $small && is_file(LL_ROOT . '/' . substr($t, strlen(url('')))) ? e($t) . ' 360w, ' : '';
     $x = preg_replace('~-t\.\w+$~', '-x.webp', $t);
     if ($tw !== '' && is_file(LL_ROOT . '/' . substr($x, strlen(url(''))))) $tw = e($x) . ' 160w, ' . $tw;
+    if ($tw === '' && str_contains($small, 'images.pexels.com') && str_contains($small, 'w=600')) $tw = e(str_replace('w=600', 'w=360', $small)) . ' 360w, ';   // v2.0.22: phones get a 360px Pexels copy
     $set = $small !== $full ? ' srcset="' . $tw . e($small) . ' 600w, ' . e($full) . ' 1200w" sizes="' . ($lazy ? 'auto, ' : '') . $sizes . '"' : '';
     return '<img' . ($cls ? ' class="' . $cls . '"' : '') . ' src="' . e($small) . '"' . $set . ' alt="' . e($alt) . '" width="600" height="750"' . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
 }

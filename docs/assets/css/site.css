@@ -101,8 +101,8 @@ h1,h2,h3{font-family:var(--fh);font-weight:500;line-height:1.12;margin:0;letter-
 .sl-btn{position:absolute;bottom:20px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.88);display:grid;place-items:center;z-index:3;transition:background .2s}
 .sl-btn:hover{background:#fff}
 .sl-btn.prev{right:96px}.sl-btn.next{right:44px}
-.dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:2px;z-index:3}
-.dots button{width:26px;height:24px;display:grid;place-items:center}
+.dots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:0;z-index:3}
+.dots button{width:34px;height:32px;display:grid;place-items:center}
 .dots button::after{content:"";width:8px;height:8px;border-radius:999px;background:rgba(255,255,255,.5);transition:.3s}
 .dots button.on::after{background:#fff;width:24px}
 
@@ -595,18 +595,14 @@ h1,h2,h3{font-family:var(--fh);font-weight:500;line-height:1.12;margin:0;letter-
 @keyframes llUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes llDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 @keyframes llZoom{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
-.hdr-in,.catnav{animation:llDown .7s cubic-bezier(.2,.7,.2,1) backwards}
-.hero .slides{animation:llZoom .9s cubic-bezier(.2,.7,.2,1) .05s backwards}
-.slide.on .slide-t>*{animation:llUp .8s cubic-bezier(.2,.7,.2,1) backwards}
-.slide.on .slide-t>:nth-child(1){animation-delay:.25s}
-.slide.on .slide-t>:nth-child(2){animation-delay:.35s}
-.slide.on .slide-t>:nth-child(3){animation-delay:.45s}
-.slide.on .slide-t>:nth-child(4){animation-delay:.55s}
-.slide.on .slide-t>:nth-child(5){animation-delay:.65s}
-.look-h{animation:llUp .8s cubic-bezier(.2,.7,.2,1) .35s backwards}
-.look .cat{animation:llUp .8s cubic-bezier(.2,.7,.2,1) backwards}
-.look .cat:nth-child(1){animation-delay:.45s}.look .cat:nth-child(2){animation-delay:.52s}.look .cat:nth-child(3){animation-delay:.59s}
-.look .cat:nth-child(4){animation-delay:.66s}.look .cat:nth-child(5){animation-delay:.73s}.look .cat:nth-child(6){animation-delay:.8s}
+/* v2.0.22 PageSpeed: no fade-in on the first screen (header, banner, tiles paint at once = faster LCP + Speed Index).
+   Banner text glides in only when the slide CHANGES (JS adds .anim). */
+.slides.anim .slide.on .slide-t>*{animation:llUp .8s cubic-bezier(.2,.7,.2,1) backwards}
+.slides.anim .slide.on .slide-t>:nth-child(1){animation-delay:.25s}
+.slides.anim .slide.on .slide-t>:nth-child(2){animation-delay:.35s}
+.slides.anim .slide.on .slide-t>:nth-child(3){animation-delay:.45s}
+.slides.anim .slide.on .slide-t>:nth-child(4){animation-delay:.55s}
+.slides.anim .slide.on .slide-t>:nth-child(5){animation-delay:.65s}
 .look .cat:hover{transform:translateY(-4px)}
 
 .credit{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
@@ -1979,7 +1975,7 @@ body.lxm .pdp-pay{border-color:#3a3436}body.lxm .pdp-pay .payb-soon em{color:#e9
 .ftr-help .fh-i{display:flex;align-items:center;gap:12px;min-width:0}
 .ftr-help .fh-i>i{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #eadfda;color:#9e1b34;flex:none}
 .ftr-help .fh-i span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ftr-help .fh-i small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b7d78}
+.ftr-help .fh-i small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6a5d58}
 .ftr-help .fh-i b,.ftr-help .fh-i a{font-size:14.5px;font-weight:600;color:#1f1a19;letter-spacing:0;text-transform:none;border:0;padding:0;margin:0;display:block}
 .ftr-help .fh-i a:hover{color:#9e1b34}
 .ftr-help .fh-r{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap}
@@ -2105,7 +2101,7 @@ body.lxm .bagd .btn:not(.ghost):hover{background:#ece6e2}
 /* v2.0.9: cards with 2-3 photos slide between them by themselves (soft fade + slow zoom) */
 .card-img[data-n] img{transition:opacity .9s ease,transform 3.6s ease}
 .card-img[data-n].on .alt-img{opacity:0!important}
-.card-img[data-n].on img.cur{opacity:1!important;transform:scale(1.06)}
+.card-img[data-n].on img.cur{opacity:1!important}.card-img[data-n].on.mv img.cur{transform:scale(1.06)}
 .card-img[data-n].on img:not(.cur){transform:scale(1)}
 .cdots{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s}
 .card-img.on .cdots{opacity:1}
@@ -2194,3 +2190,6 @@ body.lxm .pbn-auto .o1{background:radial-gradient(circle,rgba(255,255,255,.10),r
 /* v2.0.21: card text lines up across a row (owner: "text upor nich") */
 .card-b .card-s,.card-b .card-r{min-height:18px;line-height:18px;display:block}
 .lx-latest.lx-ph{visibility:hidden}
+
+/* v2.0.22 PageSpeed: footer links tall enough to tap (PC is scaled 75-88%, so 32px stays >= 24px) */
+@media (min-width:861px){.ftr-grid a{padding:0;min-height:32px;display:flex;align-items:center}}

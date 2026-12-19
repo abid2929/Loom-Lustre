@@ -454,6 +454,16 @@ function ll_img_filter(string $html): string {
         $tag = $m[0];
         if (stripos($tag, 'srcset=') !== false || !preg_match('~\ssrc="([^"]+)"~', $tag, $s)) return $tag;
         $src = html_entity_decode($s[1]);
+        // v2.0.22: Pexels photos: ask Pexels for the size the screen needs (tiny for icons, 360/600/1000 for cards).
+        if (str_contains($src, 'images.pexels.com') && preg_match('~[?&]w=\d+~', $src)) {
+            $pw = fn($n) => e(preg_replace('~([?&])w=\d+~', '${1}w=' . $n, $src));
+            $w = preg_match('~width="(\d+)"~', $tag, $wm) ? (int)$wm[1] : 600;
+            if ($w <= 160) return str_replace($s[0], ' src="' . $pw(max(120, $w * 2)) . '"', $tag);
+            $set = $pw(360) . ' 360w, ' . $pw(600) . ' 600w, ' . $pw(1000) . ' 1000w';
+            if (preg_match('~\ssizes="~', $tag)) return preg_replace('~^<img\b~i', '<img srcset="' . $set . '"', $tag);
+            $lazy = stripos($tag, 'loading="lazy"') !== false;
+            return preg_replace('~^<img\b~i', '<img srcset="' . $set . '" sizes="' . ($lazy ? 'auto, ' : '') . '(max-width:860px) 50vw, 25vw"', $tag);
+        }
         if (strpos($src, $base) !== 0 || !preg_match('~^(.*?)(-s|-t|-x)?\.(webp|jpe?g|png)$~i', substr($src, strlen($base)), $p)) return $tag;
         [$all, $stem, $suf, $ext] = $p;
         $f = fn($x) => is_file(LL_ROOT . '/' . $x) ? $x : '';
